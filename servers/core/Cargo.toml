@@ -1,9 +1,9 @@
 [package]
 name = "general-spice-core"
 version = "0.1.0"
-edition = "2021"
+edition.workspace = true
 description = "Dialect-agnostic SPICE netlist lexer/parser/symbol-table core (ngspice, Xyce, a third proprietary dialect later)."
-license = "AGPL-3.0-or-later"
+license.workspace = true
 repository = "https://github.com/GLODI-Engineering/spice-lsp"
 documentation = "https://docs.rs/general-spice-core"
 readme = "README.md"
