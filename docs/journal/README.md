@@ -12,4 +12,6 @@ earlier one. Use `docs/gotchas/` for a reproducible trap.
 
 ## Index
 
-- [2026-08](2026-08.md) — current
+- [2026-12](2026-12.md) — current
+- [2026-11](2026-11.md)
+- [2026-08](2026-08.md)
