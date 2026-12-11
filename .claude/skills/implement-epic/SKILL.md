@@ -22,7 +22,7 @@ This skill owns the **implementation** side only.
 | You do | You do not do |
 |---|---|
 | Implement the files in `implementation.paths` | Write the test files at `tests.paths` |
-| Run lint, clippy/typecheck, and the existing suite | Write new tests from scratch |
+| Run `scripts/gates.sh` (fmt check, clippy, the existing suite, doc) | Write new tests from scratch |
 | Mark status `in_progress` then `review` | Mark status `complete` |
 | Write a `review:` note with concrete evidence | Run tester-agent steps |
 
@@ -89,9 +89,7 @@ bullet, what concrete code change each bullet requires.
 ### Rust epics (`servers/core`, and any future `servers/*` crate)
 
 ```bash
-cargo build -p spice-core          # or the relevant crate
-cargo clippy --workspace --all-targets -- -D warnings
-cargo fmt --all
+cargo build -p general-spice-core   # or the relevant crate, while iterating
 ```
 
 - New modules go where `implementation.paths` says; add `pub mod` wiring in
@@ -115,7 +113,7 @@ An epic in another language brings its own gates in the same change.
   stop. Do not write new test files — those belong in `tests.paths` and are
   the tester-agent's work.
 - If the tester-agent pre-scaffolded `tests.paths` with expected-failure
-  markers (`#[ignore = "..."]` in Rust, `test.skip`/`test.todo` in TS), those
+  markers (`#[ignore = "..."]`), those
   may still be marked that way after your implementation if the epic isn't
   fully done — do not remove the markers yourself; the tester-agent does
   that via `/test-and-progress` Mode B.
@@ -128,9 +126,7 @@ Follow the `/commit` skill exactly. All gates must be green before you
 commit.
 
 ```bash
-cargo fmt --all
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+./scripts/gates.sh
 ```
 
 If any gate fails: fix the root cause in the implementation files, re-run
@@ -150,7 +146,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>
 ```
 
 Scope should match the epic's `area:` field (e.g. `lexer`, `parser`,
-`symbols`, `extension`).
+`symbols`, `expr`, `include`).
 
 Example:
 ```
@@ -167,7 +163,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>
 status: review
 review: >
   Implemented YYYY-MM-DD. All implementation.acceptance bullets satisfied.
-  Gate: cargo clippy clean, cargo fmt clean, N/N cargo test pass.
+  Gate: scripts/gates.sh green, N/N cargo test pass.
   <note any acceptance bullet that required a non-obvious decision>
 ```
 

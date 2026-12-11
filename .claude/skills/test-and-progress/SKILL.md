@@ -19,14 +19,13 @@ progress file with current pass/fail reasons.
 **What to do:**
 1. Write the test files at the `tests.paths` declared in the progress file
    (Rust: `#[cfg(test)] mod tests` in the same file, or `servers/core/tests/*.rs`
-   for integration tests; TS: `*.test.ts` next to the source).
+   for integration tests).
 2. Follow "How tests should be written" below.
 3. If the implementation isn't there yet, mark the test as an expected
    failure with a concrete reason rather than deleting it or leaving it to
-   error: Rust `#[ignore = "CORE-XX not yet implemented"]`, TS
-   `test.skip("...", () => {})` with a comment naming the epic.
-4. Stop. Do **not** run the tests for real (an `#[ignore]`d Rust test won't
-   run by default anyway; for TS, don't un-skip it).
+   error: `#[ignore = "CORE-XX not yet implemented"]`.
+4. Stop. Do **not** run the tests for real (an `#[ignore]`d test won't
+   run by default anyway).
 5. Do **not** update the progress file status.
 
 **Why:** The coder-agent may not have finished the implementation yet.
@@ -80,8 +79,7 @@ require it, a shared type/module changed, or the local result is ambiguous.
   missing, or the implementation is missing and the epic isn't actually done.
 - `complete` — use when: (1) every test in `tests.paths` passes with no
   unintended skips, (2) the broader suite for the epic's area shows no
-  regressions, (3) `cargo clippy`/`cargo fmt --check` (or the TS equivalent)
-  are clean. The tester-agent sets `complete` directly.
+  regressions, (3) `./scripts/gates.sh` is green. The tester-agent sets `complete` directly.
 - `planned` / `in_progress` — do not set these after a real test run unless
   explicitly asked to reset status.
 
@@ -115,9 +113,9 @@ record as `blocked` with the exact reason.
 ## How to run tests
 
 ```bash
-cargo test -p spice-core                     # smallest correct scope
-cargo test -p spice-core lexer::             # narrow to a module
-cargo test --workspace                       # broaden when needed
+cargo test -p general-spice-core             # smallest correct scope
+cargo test -p general-spice-core lexer::     # narrow to a module
+./scripts/gates.sh                           # the full gate, before marking complete
 ```
 
 Capture, per epic: pass count if green, fail count if red, ignored/skip
@@ -148,8 +146,8 @@ Blocked by environment:
 ```yaml
 status: blocked
 blocked: >
-  Retested YYYY-MM-DD. `cargo test -p spice-core` fails to compile:
-  crate `spice-core` not found — Cargo.toml workspace members list is stale.
+  Retested YYYY-MM-DD. `cargo test -p general-spice-core` fails to compile:
+  package `general-spice-core` not found — Cargo.toml workspace members list is stale.
 ```
 
 ### Writing good blocked notes

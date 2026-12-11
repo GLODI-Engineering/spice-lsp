@@ -194,11 +194,13 @@ across every grammar area.
 ## Development
 
 ```bash
-cargo fmt --all
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace          # unit tests + the real-netlist conformance suite + doctests
-cargo doc -p general-spice-core --open  # browse the full API docs
+./scripts/gates.sh   # from the repository root: the gate CI runs
 ```
+
+It checks formatting without rewriting, runs clippy with warnings denied, the unit tests, the
+real-netlist conformance suite and the doctests, builds the docs with warnings denied, and runs
+the repository checks. `CONTRIBUTING.md` at the repository root gives the scoped command that
+applies the formatting.
 
 See the repository root's `AGENTS.md` and `.claude/skills/` for the
 epic-based development workflow this project uses

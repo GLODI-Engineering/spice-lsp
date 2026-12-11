@@ -33,11 +33,15 @@ to a spec, and epics under `area: core` should point to its sections.
 ## Layout
 
 ```
-servers/core/     Rust crate `spice_core` — the dialect-agnostic engine
-servers/lsp/      (future) tower-lsp binary wrapping spice_core
+servers/core/     package `general-spice-core` (library `general_spice_core`), the one crate
+                  and the workspace's only member; there is no server binary yet
 docs/GRAMMAR.md   netlist grammar reference — the closest thing to a spec
-docs/gotchas/      institutional-memory bug records, see /record-gotcha
-docs/progress.core.yaml  epic plan for servers/core
+docs/progress.core.yaml  epic plan and build log for servers/core
+docs/journal/     dated session records, see docs/journal/README.md
+docs/gotchas/     institutional-memory bug records, see /record-gotcha
+scripts/          gates.sh (the gate) and the repository checks it runs
+.agents/skills/   shared skills copied from gsim-core (see Authority order)
+.claude/skills/   the epic workflow's skills (see Skills below)
 ```
 
 ## Architecture invariant
@@ -55,8 +59,9 @@ Commit after every epic is implemented and all gates pass —
 one commit per epic, not one commit at the end of a long session.
 An epic is done when its `implementation.acceptance` items are met,
 **all tests (including the epic's own `tests.acceptance` list) pass**,
-and `cargo fmt` + `cargo clippy -D warnings` + `cargo test --workspace`
-are all green. Never commit an epic that hasn't been tested.
+and `./scripts/gates.sh` is green (see Gates below: it also denies doc
+warnings and runs the repository checks). Never commit an epic that hasn't
+been tested.
 
 ## Development cycle
 
@@ -122,6 +127,6 @@ full format.
 - `/commit` — gate-checked commit workflow
 
 These were adapted from the `general-simulator` project's skill set, trimmed
-to what applies to a much smaller Rust+TS project (no Archon multi-agent
-orchestration, no functional-block scaffolding, no schematic-symbol import —
-those were specific to `general-simulator`'s own architecture).
+to what applies to a single Rust library crate. Each runs its gate through
+`./scripts/gates.sh` rather than spelling cargo commands, and
+`scripts/check-documented-gate-is-ci.sh` reads them to keep it that way.
