@@ -67,7 +67,7 @@ precise one first — do not guess.
 ## Step 2 — Reproduce the failure
 
 ```bash
-cargo test -p spice-core test_name -- --exact --nocapture
+cargo test -p general-spice-core test_name -- --exact --nocapture
 ```
 
 Confirm the failure matches the note. If it now passes (someone else fixed
@@ -90,10 +90,8 @@ pause and re-read Step 1 — you may be solving the wrong problem.
 ## Step 4 — Run the gates
 
 ```bash
-cargo fmt --all
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test -p spice-core test_name    # the failing test first
-cargo test --workspace                # full suite — confirm no regressions
+cargo test -p general-spice-core test_name   # the failing test first
+./scripts/gates.sh                           # the full gate, as CI runs it
 ```
 
 If the originally failing test now passes but a different test breaks, fix
@@ -124,7 +122,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>
 status: review
 review: >
   Fixed YYYY-MM-DD. <EPIC-ID>: <short description of the fix>.
-  Gate: clippy clean, fmt clean, N/N cargo test pass.
+  Gate: scripts/gates.sh green, N/N cargo test pass.
   Previously blocked: <one line from the old note>.
 ```
 

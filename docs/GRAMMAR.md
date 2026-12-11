@@ -5,12 +5,16 @@ netlists. Language-agnostic on purpose — this describes *what* has to be
 recognized/resolved, not how to implement it in any particular runtime.
 
 Sources:
+The file names below are the local text conversions of the published manuals this reference was
+written from; they are not in this repository. To check a citation, open the published manual of
+the same version.
+
 - ngspice 46 User's Manual (`ngspice-46-manual.md`, ~28k lines)
 - Xyce 7.10 Reference Guide (`Xyce_RG.md`, ~29.8k lines)
 - Xyce 7.10 Users' Guide (`Xyce_UG.pdf`, converted locally with `pdftotext`) —
   used specifically to close gaps the Reference Guide left open (title-line
   rule, numeric scale-factor table, node-name hierarchy separator, `.MPDE`)
-- The third proprietary dialect — **not yet available**, see [§7](#7-third-dialect--tbd)
+- The third proprietary dialect — **not yet available**, see [§11](#11-third-dialect--tbd)
 
 Every statement below is tagged:
 - 🟢 **COMMON** — same syntax/semantics in ngspice and Xyce (verified against both manuals)

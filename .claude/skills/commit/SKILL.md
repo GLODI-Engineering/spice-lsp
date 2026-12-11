@@ -1,6 +1,6 @@
 ---
 name: commit
-description: Gate-checked commit workflow — runs lint, type-check, and the full test suite before staging any files, then creates a conventional-commit message from the diff.
+description: Gate-checked commit workflow — runs scripts/gates.sh (the same file CI runs) before staging any files, then creates a conventional-commit message from the diff.
 ---
 
 # `/commit` — Lint, test, then commit
@@ -15,32 +15,27 @@ a `git commit` without completing every step below first.
 
 ---
 
-## Step 1 — Lint / format
+## Step 1 — Run the gate
 
 ```bash
-# Rust (servers/core, and any future servers/* Rust crate)
-cargo fmt --all
-cargo clippy --workspace --all-targets -- -D warnings
+./scripts/gates.sh
 ```
 
-If clippy reports unfixable errors, fix them manually before continuing.
+This is the one gate (`AGENTS.md`, "Gates"): rustfmt in check mode, clippy with warnings denied,
+the full test suite (unit, conformance and doctests), `cargo doc` with warnings denied, and the
+repository checks. CI runs the same file. Do not spell its commands yourself: the gate names each
+cargo scope on purpose, and the header of `scripts/gates.sh` says what the unscoped formatter
+form did to files outside this repository. If rustfmt fails, apply the formatting with the scoped
+command `CONTRIBUTING.md` gives, then run the gate again.
+
+There is no other language in this repository, so there is no separate type-check step.
 
 ---
 
-## Step 2 — Type-check
+## Step 2 — While iterating
 
-Rust's type-check is implied by `cargo clippy`/`cargo test` — no separate
-step, and there is no other language in this repository.
-
----
-
-## Step 3 — Full test suite
-
-Run every test that covers the changed code. When in doubt, run all of them.
-
-```bash
-cargo test --workspace
-```
+A narrower test run is fine while you work (see `/test-and-progress`, "How to run tests"), but only
+the full gate counts before a commit.
 
 All tests must be green (or legitimately marked as an expected-failure with
 a concrete reason) before continuing. If a test was passing before your
@@ -50,15 +45,14 @@ change and is now failing, fix it — do not silence it.
 committing new test files (Mode A of `/test-and-progress`), the
 implementation may not exist yet. A test that is expected to fail until the
 implementation lands should be marked accordingly with a concrete reason
-(`#[ignore = "<epic-id> not yet implemented"]` in Rust,
-`test.skip`/`test.todo` with a comment in TS). What is not acceptable: a
+(`#[ignore = "<epic-id> not yet implemented"]`). What is not acceptable: a
 test that *errors* (compile failure, panic outside the assertion under
 test) or that passes by coincidence against stub code. Fix errors before
 committing; let intentional expected-failures through.
 
 ---
 
-## Step 4 — Review the diff
+## Step 3 — Review the diff
 
 ```bash
 git diff --staged   # if already staged
@@ -69,12 +63,12 @@ git status
 Check for:
 - accidentally included files (`.env`, large binaries, generated artifacts
   that should be gitignored)
-- debug `println!`/`dbg!`/`console.log`, stray `TODO` comments introduced by you
+- debug `println!`/`dbg!`, stray `TODO` comments introduced by you
 - leftover merge-conflict markers
 
 ---
 
-## Step 5 — Commit
+## Step 4 — Commit
 
 Conventional-commit format, enforced by the `commit-msg` pre-commit hook:
 
@@ -88,7 +82,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>
 
 `type` ∈ `feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert`.
 `scope` should match the epic's `area:` field when working from a progress
-file (e.g. `core`, `lexer`, `parser`, `extension`).
+file (e.g. `core`, `lexer`, `parser`, `symbols`).
 
 Example:
 ```

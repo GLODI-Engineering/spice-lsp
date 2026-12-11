@@ -43,11 +43,11 @@ The progress file says *what* and *when*, and tracks *whether it's done*.
 progress.<scope>.yaml
 ```
 
-Examples for this repo: `docs/progress.core.yaml` (the Rust `spice_core` crate),
-`progress.extension.yaml` (the VS Code TS client, once it exists),
-`progress.lsp.yaml` (the `tower-lsp` binary wrapper, once it exists).
+The one file in this repo is `docs/progress.core.yaml` (the `general-spice-core` crate,
+`servers/core/`). A `tower-lsp` wrapper, if one is ever written, would get its own
+`docs/progress.lsp.yaml`.
 
-Keep at the repo root next to `AGENTS.md`. One file per major scope; don't
+Keep it in `docs/`. One file per major scope; don't
 make a file per phase or per sprint.
 
 ---
@@ -161,7 +161,7 @@ epics:
 ```yaml
     review: >
       Retested YYYY-MM-DD. All N tests in servers/core/src/lexer.rs pass.
-      Gate: cargo clippy clean, cargo fmt clean.
+      Gate: scripts/gates.sh green.
 ```
 
 ```yaml

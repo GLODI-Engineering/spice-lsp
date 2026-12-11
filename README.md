@@ -20,7 +20,8 @@ and is what you depend on.
 
 **Core library: all 31 planned epics complete** (`docs/progress.core.yaml`),
 tested against 71 real, independently-authored ngspice and Xyce netlists
-in addition to ~380 unit tests (`servers/core/tests/`). See
+in addition to the unit tests beside each module (`servers/core/src/`) and the
+conformance suite (`servers/core/tests/`). See
 [`servers/core/README.md`](servers/core/README.md) for how to use it and
 [`docs/GRAMMAR.md`](docs/GRAMMAR.md) for the full grammar reference it's
 built against.
