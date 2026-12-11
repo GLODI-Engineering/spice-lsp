@@ -71,13 +71,14 @@ your later contributions too.
 
 ## The gate
 
-Run this before opening a pull request. CI runs the same thing.
+Run this before opening a pull request. CI runs the same file.
 
 ```sh
-cargo fmt --all
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+./scripts/gates.sh
 ```
+
+It checks formatting (it does not rewrite: run `cargo fmt -p general-spice-core` to apply it),
+then runs clippy, the tests and the docs with warnings denied, then the repository's own checks.
 
 Public items need a `///` doc comment: `#![warn(missing_docs)]` is enabled
 crate-wide and CI treats `cargo doc` warnings as errors.

@@ -100,7 +100,5 @@ This project uses an epic-based workflow — see `AGENTS.md` and
 via `pre-commit install` (see `.pre-commit-config.yaml`).
 
 ```bash
-cargo fmt --all
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+./scripts/gates.sh   # rustfmt --check, clippy, test, doc, and the repository checks; CI runs the same file
 ```
