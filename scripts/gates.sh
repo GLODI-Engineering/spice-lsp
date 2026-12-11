@@ -36,6 +36,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
 
 step "repository checks"
 ./scripts/check-licences.sh
+./scripts/test-check-licences.sh
 ./scripts/check-anchored-statements.sh
 ./scripts/check-advertised-gates-tracked.sh
 ./scripts/check-gate-scope.sh

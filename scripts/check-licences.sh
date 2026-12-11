@@ -6,7 +6,10 @@
 # and never a published tarball; fourteen of seventeen crates in this project shipped with no
 # licence that way until someone checked. general-spice-core is `publish = true`. So this checks
 # the things that must agree: what the workspace declares, what LICENSE says, what each member's
-# own LICENSE says, and what `cargo package --list` would actually put in the tarball.
+# own LICENSE says, and what `cargo package --list` would actually put in the tarball. The members
+# come from `cargo metadata`, never a list kept here, so a crate added later is checked the day it
+# is added (spice-lsp#13). `test-check-licences.sh` breaks each of these in a throwaway copy and
+# watches this script fail.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -57,7 +60,12 @@ while IFS=$'\t' read -r name dir publish own; do
   fi
   if [ "$publish" = 1 ]; then
     # --allow-dirty so the check reads a working tree with uncommitted changes, as before a commit.
-    if cargo package --list --allow-dirty --offline -p "$name" 2>/dev/null | grep -qx 'LICENSE'; then
+    # Cargo's own error is printed, not discarded: a manifest cargo cannot read is a different
+    # failure from a list without LICENSE, and the message should say which one happened.
+    if ! listed=$(cargo package --list --allow-dirty --offline -p "$name" 2>&1); then
+      note "✗ cargo package --list failed for $name:"
+      printf '%s\n' "$listed" | sed 's/^/      /'
+    elif printf '%s\n' "$listed" | grep -qx 'LICENSE'; then
       echo "  ✓ $name packages LICENSE, the same text as the root"
     else
       note "✗ cargo package --list for $name does not include LICENSE"
