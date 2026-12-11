@@ -3,6 +3,14 @@
 Agent guidance for this repo. Skills in `.claude/skills/` read this file
 first; read it yourself before touching code.
 
+## Authority order
+
+1. **Mechanical gates**: `scripts/gates.sh`, which CI runs. If a gate fails, fix the cause;
+   never bypass.
+2. **This file**: what cannot be mechanized.
+3. **[`.agents/skills/`](.agents/skills/README.md)**: documentation, and every deletion or rename, follows [`write-documentation`](.agents/skills/write-documentation/SKILL.md); every gate, check and copied file follows [`write-a-gate`](.agents/skills/write-a-gate/SKILL.md). Both are copies of gsim-core's, checked by `check-skill-copies.sh`. Change them there first.
+4. **`CONTRIBUTING.md`**: the same workflow, written for a human contributor.
+
 ## What this is
 
 A dialect-agnostic SPICE netlist parser/analysis core (Rust), consumed two
@@ -77,10 +85,12 @@ to hold at a time.
 
 Rust (`servers/core`, and any future `servers/*` Rust crate):
 ```bash
-cargo fmt --all
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+./scripts/gates.sh   # rustfmt --check, clippy, test, doc, and the repository checks
 ```
+
+CI runs that same file, and `scripts/check-documented-gate-is-ci.sh` fails if a document or CI
+spells the gate any other way (gsim-core#170, rule 6). A new `servers/*` crate is added to its
+`cargo fmt -p` list, or `scripts/check-gate-scope.sh` fails.
 
 There is no JavaScript or TypeScript in this repository, and no toolchain for it: the
 `package.json`/`pnpm`/`biome` set-up was removed once it became clear it was linting a tree with

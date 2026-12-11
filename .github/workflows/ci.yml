@@ -11,7 +11,7 @@ env:
 
 jobs:
   rust:
-    name: Rust (fmt, clippy, test)
+    name: Rust (fmt, clippy, test, doc)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,16 +24,22 @@ jobs:
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
 
-      - name: cargo fmt --check
-        run: cargo fmt --all -- --check
+      # The documented gate: fmt, clippy, test, doc and the repository checks.
+      # The same file AGENTS.md, README.md and CONTRIBUTING.md name
+      # (gsim-core#170, rule 6), which check-documented-gate-is-ci.sh holds
+      # this step to.
+      - name: The gate
+        run: ./scripts/gates.sh
 
-      - name: cargo clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
-
-      - name: cargo test
-        run: cargo test --workspace
-
-      - name: cargo doc
-        run: cargo doc --workspace --no-deps
-        env:
-          RUSTDOCFLAGS: -D warnings
+  # The files copied byte for byte from gsim-core still match it (owner's
+  # decision on gsim-core#158 and #170). check-skill-copies.sh fetches
+  # gsim-core's copies, which is why it runs here and not in scripts/gates.sh;
+  # the other two also run in the gate.
+  shared-files-match-gsim-core:
+    name: The files copied from gsim-core match it
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/check-skill-copies.sh
+      - run: ./scripts/check-advertised-gates-tracked.sh
+      - run: ./scripts/check-anchored-statements.sh
