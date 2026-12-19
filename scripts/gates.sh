@@ -41,5 +41,6 @@ step "repository checks"
 ./scripts/check-advertised-gates-tracked.sh
 ./scripts/check-gate-scope.sh
 ./scripts/check-documented-gate-is-ci.sh
+./scripts/check-docs-point-at-the-catalogue.sh
 
 printf '\nAll gates passed.\n'

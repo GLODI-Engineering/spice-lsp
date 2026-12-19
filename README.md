@@ -71,8 +71,26 @@ docs/progress.core.yaml
                     was verified)
 docs/gotchas/       institutional-memory records for non-obvious bugs found along
                     the way (see AGENTS.md's /record-gotcha skill)
+docs/contract/codes.json
+                   every diagnostic this crate reports, with its severity and
+                    stage — generated from the code that raises it
 AGENTS.md          project conventions, architecture invariants, agent workflow
 ```
+
+## Diagnostics
+
+Every problem this crate reports carries a stable code, a severity and the pass that raised it.
+The published list is [`docs/contract/codes.json`](docs/contract/codes.json).
+
+It is **generated** from the `Code` enum in
+[`servers/core/src/diagnostic.rs`](servers/core/src/diagnostic.rs) — the list, each code's stage
+and severity, and the one-line summary from the variant's own doc comment — and `./scripts/gates.sh`
+fails when the file and the enum disagree. So this section names no codes and no messages, on
+purpose: every count or list written here would be a second copy of the catalogue, and a copy is
+what goes stale. `scripts/check-docs-point-at-the-catalogue.sh` holds the documents to that.
+
+`gsim-core` and `general-simulator` publish their own codes the same way. The vocabulary is the
+union of the three files, and no code is in two of them.
 
 ## Why a Rust library instead of "just" an LSP server
 
