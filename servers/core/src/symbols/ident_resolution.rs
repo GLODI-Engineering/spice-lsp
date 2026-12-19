@@ -6,6 +6,7 @@
 //! that are really node/device names inside a `V()`/`I()`/`N()` reference
 //! are all correctly excluded — see `resolve_in_expr`'s match arms.
 
+use crate::diagnostic::{Code, Diagnosed};
 use crate::dialect::Dialect;
 use crate::expr::ast::*;
 use crate::expr::ngspice_compiletime;
@@ -21,6 +22,16 @@ pub struct IdentDiagnostic {
     pub message: String,
     /// The undefined identifier itself.
     pub name: String,
+}
+
+impl Diagnosed for IdentDiagnostic {
+    fn code(&self) -> Code {
+        Code::UndefinedParameter
+    }
+
+    fn message(&self) -> &str {
+        &self.message
+    }
 }
 
 /// Walk `expr` and flag every `Ident` that isn't in `defined_params`, a

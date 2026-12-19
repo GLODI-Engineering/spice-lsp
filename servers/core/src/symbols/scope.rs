@@ -5,6 +5,7 @@
 //! every diagnostic pass in [`crate::symbols`] operates on.
 
 use crate::ast::{LineSpan, Statement};
+use crate::diagnostic::{Code, Diagnosed};
 
 /// Whether a [`Scope`] is the top-level document scope or a `.subckt`
 /// body.
@@ -59,11 +60,23 @@ pub struct Scope {
 /// successfully-built `Scope` tree to run against.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScopeError {
+    /// Which of the three nesting problems it is.
+    pub code: Code,
     /// A human-readable description of the structural problem, e.g.
     /// `".ends without matching .subckt"`.
     pub message: String,
     /// Where in the source the problem was detected.
     pub span: LineSpan,
+}
+
+impl Diagnosed for ScopeError {
+    fn code(&self) -> Code {
+        self.code
+    }
+
+    fn message(&self) -> &str {
+        &self.message
+    }
 }
 
 /// Build a [`Scope`] tree from a single file's parsed statements.
@@ -97,6 +110,7 @@ pub fn build_scope_tree(statements: &[Statement]) -> Result<Scope, Vec<ScopeErro
                         let child_name = child.name.clone().unwrap_or_default();
                         if ends_name.to_uppercase() != child_name.to_uppercase() {
                             errors.push(ScopeError {
+                                    code: Code::EndsNameMismatch,
                                     message: format!(
                                         ".ends name '{ends_name}' does not match .subckt name '{child_name}'"
                                     ),
@@ -113,6 +127,7 @@ pub fn build_scope_tree(statements: &[Statement]) -> Result<Scope, Vec<ScopeErro
                 }
                 None => {
                     errors.push(ScopeError {
+                        code: Code::EndsWithoutSubckt,
                         message: ".ends without matching .subckt".into(),
                         span: span.clone(),
                     });
@@ -131,6 +146,7 @@ pub fn build_scope_tree(statements: &[Statement]) -> Result<Scope, Vec<ScopeErro
     for child in stack {
         let name = child.name.clone().unwrap_or_default();
         errors.push(ScopeError {
+            code: Code::SubcktWithoutEnds,
             message: format!(".subckt '{name}' has no matching .ends"),
             span: child.span,
         });

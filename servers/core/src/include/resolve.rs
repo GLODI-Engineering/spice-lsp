@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use crate::diagnostic::{Code, Diagnosed};
 use crate::dialect::Dialect;
 
 /// An `.include`/`.lib` filename that couldn't be resolved to a real path
@@ -18,6 +19,19 @@ pub struct PathDiagnostic {
     /// Every candidate path that was tried, in search order — useful for
     /// showing the user why resolution failed.
     pub tried: Vec<String>,
+}
+
+impl Diagnosed for PathDiagnostic {
+    /// Always [`Code::IncludeUnresolved`]. A `.lib` that does not resolve is reported by the
+    /// graph as [`Code::LibUnresolved`]; this type is reached only through the include path, and
+    /// a type that cannot tell which it was does not get to guess.
+    fn code(&self) -> Code {
+        Code::IncludeUnresolved
+    }
+
+    fn message(&self) -> &str {
+        &self.message
+    }
 }
 
 /// Filesystem abstraction so include resolution can be tested without

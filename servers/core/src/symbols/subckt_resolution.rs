@@ -5,6 +5,7 @@
 //! references (direct or transitive).
 
 use crate::ast::{LineSpan, Statement};
+use crate::diagnostic::{Code, Diagnosed};
 use crate::dialect::Dialect;
 use crate::symbols::scope::{collect_subckt_definitions, Scope};
 
@@ -14,10 +15,22 @@ use crate::symbols::scope::{collect_subckt_definitions, Scope};
 /// [`resolve_subckt_calls`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolutionDiagnostic {
+    /// Which of this pass's four problems it is.
+    pub code: Code,
     /// A human-readable description of the problem.
     pub message: String,
     /// Where in the source the problem was found.
     pub span: LineSpan,
+}
+
+impl Diagnosed for ResolutionDiagnostic {
+    fn code(&self) -> Code {
+        self.code
+    }
+
+    fn message(&self) -> &str {
+        &self.message
+    }
 }
 
 /// Resolve every `X`-element instance in `scope_tree` against the
@@ -41,6 +54,7 @@ pub fn resolve_subckt_calls(scope_tree: &Scope, dialect: Dialect) -> Vec<Resolut
             if let Statement::Subckt(s) = stmt {
                 if s.nodes.contains(&"0".to_string()) {
                     diagnostics.push(ResolutionDiagnostic {
+                        code: Code::NodeZeroInSubcktPorts,
                         message: "node 0 cannot appear in .subckt node list".into(),
                         span: s.span.clone(),
                     });
@@ -58,6 +72,7 @@ pub fn resolve_subckt_calls(scope_tree: &Scope, dialect: Dialect) -> Vec<Resolut
         if !def_names.iter().any(|d| d.to_uppercase() == callee_upper) {
             let msg = format!("undefined subcircuit reference: '{callee}'");
             diagnostics.push(ResolutionDiagnostic {
+                code: Code::UndefinedSubcktReference,
                 message: msg,
                 span: 0..1,
             });
@@ -76,6 +91,7 @@ pub fn resolve_subckt_calls(scope_tree: &Scope, dialect: Dialect) -> Vec<Resolut
             ),
         };
         diagnostics.push(ResolutionDiagnostic {
+            code: Code::CircularSubcktReference,
             message: msg,
             span: 0..1,
         });
@@ -113,6 +129,7 @@ fn resolve_in_scope(
                             let def_node_count = count_def_nodes(def);
                             if call_node_count != def_node_count && def_node_count > 0 {
                                 diagnostics.push(ResolutionDiagnostic {
+                                    code: Code::SubcktNodeCountMismatch,
                                     message: format!(
                                         "node count mismatch: call site has {call_node_count} nodes, definition '{def_name}' has {def_node_count} nodes"
                                     ),

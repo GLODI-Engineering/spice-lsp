@@ -13,6 +13,7 @@
 //! just plain lexical scoping with no special protection mechanic.
 
 use crate::ast::Statement;
+use crate::diagnostic::{Code, Diagnosed};
 use crate::symbols::scope::Scope;
 
 /// One `.param` (or `.subckt` formal-parameter) binding, tagged with the
@@ -36,10 +37,22 @@ pub struct ParamBinding {
 /// [`check_self_references`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParamDiagnostic {
+    /// Which of the two `.param` scoping problems it is.
+    pub code: Code,
     /// A human-readable description of the problem.
     pub message: String,
     /// The source line number the problem was found on.
     pub line: usize,
+}
+
+impl Diagnosed for ParamDiagnostic {
+    fn code(&self) -> Code {
+        self.code
+    }
+
+    fn message(&self) -> &str {
+        &self.message
+    }
 }
 
 /// Collect every `.param`/formal-parameter binding in `scope_tree`,
@@ -131,6 +144,7 @@ fn check_scope_self_ref(scope: &Scope, diagnostics: &mut Vec<ParamDiagnostic>) {
             for (name, value) in &param.assignments {
                 if references_ident(value, name) {
                     diagnostics.push(ParamDiagnostic {
+                        code: Code::SelfReferencingParam,
                         message: format!(
                             "self-referencing .param '{name}' is illegal — cannot reference itself"
                         ),
@@ -347,6 +361,7 @@ mod tests {
                     for dep in &deps {
                         if !defined.contains(dep) {
                             diags.push(ParamDiagnostic {
+                                code: Code::ParamUsedBeforeAssignment,
                                 message: format!(
                                     "param '{dep}' used before assignment in this scope"
                                 ),

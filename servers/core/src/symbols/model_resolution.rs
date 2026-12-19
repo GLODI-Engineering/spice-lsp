@@ -9,6 +9,7 @@
 //! netlist — see `model_name_from_params`'s bare-numeric-value heuristic.
 
 use crate::ast::{LineSpan, Statement};
+use crate::diagnostic::{Code, Diagnosed};
 use crate::dialect::DeviceKind;
 use crate::dialect::Dialect;
 use crate::symbols::scope::Scope;
@@ -65,6 +66,16 @@ fn model_name_from_params(raw_params: &[String]) -> Option<String> {
         }
     }
     None
+}
+
+impl Diagnosed for ModelDiagnostic {
+    fn code(&self) -> Code {
+        Code::UndefinedModelReference
+    }
+
+    fn message(&self) -> &str {
+        &self.message
+    }
 }
 
 /// Resolve every element instance in `scope_tree` that plausibly
