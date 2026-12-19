@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::ast::{LineSpan, Statement};
+use crate::diagnostic::{Code, Diagnosed};
 use crate::dialect::Dialect;
 use crate::include::lib_sections;
 use crate::include::resolve::{resolve_include_path, FileSystem};
@@ -107,12 +108,27 @@ fn remap_statement_span(stmt: Statement, offset: usize) -> Statement {
 /// still resolved as far as possible even when one of these is emitted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IncludeDiagnostic {
+    /// Which problem it is. Where this pass is re-reporting one that a lower pass found -- an
+    /// unresolvable path from [`resolve`](crate::include::resolve), a bad section from
+    /// [`lib_sections`] -- it carries *that* diagnostic's code rather than a code of its own, so
+    /// one problem has one name wherever a consumer meets it.
+    pub code: Code,
     /// A human-readable description of the problem.
     pub message: String,
     /// The file the offending `.include`/`.lib` statement is in.
     pub file: FileId,
     /// Where in that file the statement is.
     pub span: crate::ast::LineSpan,
+}
+
+impl Diagnosed for IncludeDiagnostic {
+    fn code(&self) -> Code {
+        self.code
+    }
+
+    fn message(&self) -> &str {
+        &self.message
+    }
 }
 
 /// Parse `entry_path` and every file it transitively pulls in via
@@ -172,6 +188,7 @@ fn resolve_file(
     if visited.contains(&path.to_path_buf()) {
         let chain: Vec<String> = visited.iter().map(|p| p.display().to_string()).collect();
         diagnostics.push(IncludeDiagnostic {
+            code: Code::CircularInclude,
             message: format!(
                 "circular include detected: {} -> {}",
                 chain.join(" -> "),
@@ -189,6 +206,7 @@ fn resolve_file(
         Ok(c) => c,
         Err(e) => {
             diagnostics.push(IncludeDiagnostic {
+                code: Code::IncludeFileUnreadable,
                 message: format!("cannot read file '{}': {e}", path.display()),
                 file: FileId::new_dummy(),
                 span: 0..1,
@@ -241,6 +259,7 @@ fn resolve_file(
                     }
                     Err(e) => {
                         diagnostics.push(IncludeDiagnostic {
+                            code: e.code(),
                             message: format!("unresolvable include '{filename}': {}", e.message),
                             file: file_id,
                             span: span.clone(),
@@ -284,6 +303,7 @@ fn resolve_file(
                                     }
                                     Err(e) => {
                                         diagnostics.push(IncludeDiagnostic {
+                                            code: e.code(),
                                             message: format!("lib section error: {}", e.message),
                                             file: lib_file_id,
                                             span: span.clone(),
@@ -307,6 +327,7 @@ fn resolve_file(
                     }
                     Err(e) => {
                         diagnostics.push(IncludeDiagnostic {
+                            code: Code::LibUnresolved,
                             message: format!("unresolvable lib '{filename}': {}", e.message),
                             file: file_id,
                             span: span.clone(),

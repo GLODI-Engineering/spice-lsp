@@ -3,16 +3,29 @@
 //! `.lib "file" section` reference. [`extract_whole_file`] handles the
 //! sectionless `.lib "file"` form, which pulls in everything.
 
+use crate::diagnostic::{Code, Diagnosed};
 use crate::lexer::ProcessedLine;
 
 /// A `.lib` section that couldn't be extracted: the named section doesn't
 /// exist in the file, or its `.lib`/`.endl` pair is unterminated.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SectionDiagnostic {
+    /// Which of the two it is.
+    pub code: Code,
     /// A human-readable description of the problem.
     pub message: String,
     /// The section name that was requested.
     pub section: String,
+}
+
+impl Diagnosed for SectionDiagnostic {
+    fn code(&self) -> Code {
+        self.code
+    }
+
+    fn message(&self) -> &str {
+        &self.message
+    }
 }
 
 /// Scan `lines` for a `.lib section_name` / `.endl section_name` block
@@ -54,6 +67,7 @@ pub fn extract_lib_section(
 
     if !found {
         return Err(SectionDiagnostic {
+            code: Code::LibSectionNotFound,
             message: format!("section '{section_name}' not found in library file"),
             section: section_name.to_string(),
         });
@@ -61,6 +75,7 @@ pub fn extract_lib_section(
 
     if in_section {
         return Err(SectionDiagnostic {
+            code: Code::LibSectionUnterminated,
             message: format!("unterminated section '{section_name}' (no matching .ENDL)"),
             section: section_name.to_string(),
         });

@@ -11,6 +11,7 @@
 //! [`collect_xyce_global_params`] and [`check_xyce_param_redefinitions`].
 
 use crate::ast::Statement;
+use crate::diagnostic::{Code, Diagnosed};
 use crate::symbols::scope::Scope;
 
 /// One `.param` (or `.subckt` formal-parameter) binding in Xyce's scope
@@ -46,32 +47,34 @@ pub struct XyceGlobalParam {
 }
 
 /// A `.param`/`.global_param` scoping problem, found by
-/// [`check_xyce_param_redefinitions`]. Severity varies by case — see
-/// [`Severity`].
+/// [`check_xyce_param_redefinitions`]. Severity varies by case, and follows from the code:
+/// `.global_param` redefinition across hierarchy levels is always an error (illegal per
+/// docs/GRAMMAR.md §4.2), while same-scope `.param` redefinition is a warning
+/// (last-definition-wins is tolerated, per the confirmed Xyce redefinition-tolerance finding --
+/// not an error case, just worth surfacing).
+///
+/// This type used to carry its own three-level `Severity` enum. It now reports the stack's two
+/// levels through [`Diagnosed::severity`], derived from [`Diagnosed::code`], so one diagnostic
+/// cannot be an error to one reader and an info to another (spice-lsp#24). The former `Info`
+/// level is now a warning.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct XyceParamDiagnostic {
+    /// Which of the two redefinition problems it is.
+    pub code: Code,
     /// A human-readable description of the problem.
     pub message: String,
     /// The source line number the problem was found on.
     pub line: usize,
-    /// How serious this particular case is — see [`Severity`].
-    pub severity: Severity,
 }
 
-/// How serious a [`XyceParamDiagnostic`] is. `.global_param` redefinition
-/// across hierarchy levels is always [`Severity::Error`] (illegal per
-/// docs/GRAMMAR.md §4.2); same-scope `.param` redefinition is only
-/// [`Severity::Info`] (last-definition-wins is tolerated, per the
-/// confirmed Xyce redefinition-tolerance finding — this is not an error
-/// case, just worth surfacing).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Severity {
-    /// Worth surfacing in a hover/lint UI, but not a real problem.
-    Info,
-    /// Suspicious but not confirmed illegal.
-    Warning,
-    /// A confirmed violation of Xyce's scoping rules.
-    Error,
+impl Diagnosed for XyceParamDiagnostic {
+    fn code(&self) -> Code {
+        self.code
+    }
+
+    fn message(&self) -> &str {
+        &self.message
+    }
 }
 
 /// Collect every `.param`/formal-parameter binding in `scope_tree`,
@@ -200,10 +203,10 @@ fn collect_global_params_in_scope(scope: &Scope, globals: &mut Vec<XyceGlobalPar
 
 /// Find `.param`/`.global_param` redefinition problems in `scope_tree`.
 /// `.global_param` redefined anywhere (even at the same top-level scope)
-/// is a [`Severity::Error`] — docs/GRAMMAR.md §4.2 confirms this is
+/// is [`Code::GlobalParamRedefined`], an error — docs/GRAMMAR.md §4.2 confirms this is
 /// stricter than plain `.param`, which tolerates same-scope redefinition
-/// (last-definition-wins), surfaced here as [`Severity::Info`] rather than
-/// treated as a hard error.
+/// (last-definition-wins) and is reported as [`Code::ParamRedefinedInScope`], a warning, rather
+/// than treated as a hard error.
 pub fn check_xyce_param_redefinitions(scope_tree: &Scope) -> Vec<XyceParamDiagnostic> {
     let mut diagnostics = Vec::new();
     let mut seen_global: Vec<(String, usize)> = Vec::new();
@@ -232,11 +235,11 @@ fn check_xyce_redefs_in_scope(
                     let saw = seen_global.iter().any(|(n, _)| n == &upper);
                     if saw {
                         diagnostics.push(XyceParamDiagnostic {
+                            code: Code::GlobalParamRedefined,
                             message: format!(
                                 ".global_param '{name}' redefined — global_params cannot be redefined anywhere"
                             ),
                             line: param.span.start,
-                            severity: Severity::Error,
                         });
                     }
                     seen_global.push((upper, param.span.start));
@@ -250,11 +253,11 @@ fn check_xyce_redefs_in_scope(
                         .any(|(d, n, _)| d == &scope.depth && n == &upper);
                     if saw {
                         diagnostics.push(XyceParamDiagnostic {
+                            code: Code::ParamRedefinedInScope,
                             message: format!(
                                 ".param '{name}' redefined in same scope — last definition wins"
                             ),
                             line: param.span.start,
-                            severity: Severity::Info,
                         });
                     }
                     seen_params_per_scope.push((scope.depth, upper, param.span.start));
@@ -272,6 +275,7 @@ fn check_xyce_redefs_in_scope(
 mod tests {
     use super::*;
     use crate::ast::*;
+    use crate::diagnostic::Severity;
 
     fn build_chains(root: &Scope) -> Vec<(usize, u32, Vec<XyceParamBinding>)> {
         build_xyce_param_scope_chain(root)
@@ -402,7 +406,10 @@ mod tests {
         };
         let diags = check_xyce_param_redefinitions(&root);
         assert!(!diags.is_empty());
-        assert!(matches!(diags[0].severity, Severity::Info));
+        // Was `Severity::Info` before spice-lsp#24; the stack publishes two levels, and a
+        // last-definition-wins redefinition is the warning one.
+        assert_eq!(diags[0].severity(), Severity::Warning);
+        assert_eq!(diags[0].code(), Code::ParamRedefinedInScope);
     }
 
     #[test]

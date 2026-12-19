@@ -3,6 +3,7 @@
 //! the entry point.
 
 use crate::ast::{LineSpan, Statement};
+use crate::diagnostic::{Code, Diagnosed};
 use crate::symbols::scope::{Scope, ScopeKind};
 
 /// A duplicate `.subckt` or `.model` name, found by [`check_unique_names`].
@@ -20,6 +21,19 @@ pub struct DuplicateDiagnostic {
     pub first_span: LineSpan,
     /// Where the duplicate definition is.
     pub duplicate_span: LineSpan,
+}
+
+impl Diagnosed for DuplicateDiagnostic {
+    /// Always [`Code::DuplicateGlobalName`]: this pass reports one problem, from two places (a
+    /// plain collision and one found while binning model names), so the code is the type's
+    /// rather than a field on it.
+    fn code(&self) -> Code {
+        Code::DuplicateGlobalName
+    }
+
+    fn message(&self) -> &str {
+        &self.message
+    }
 }
 
 /// Find every duplicate `.subckt`/`.model` name in `scope_tree`, checked

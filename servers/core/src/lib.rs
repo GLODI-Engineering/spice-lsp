@@ -157,6 +157,7 @@
 //! implementation backed by `std::fs` to resolve real files.
 
 pub mod ast;
+pub mod diagnostic;
 pub mod dialect;
 pub mod expr;
 pub mod include;
