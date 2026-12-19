@@ -76,3 +76,30 @@ jobs:
           # The signature file in this repository is the record, so there is no need to lock
           # a conversation after merging to keep it.
           lock-pullrequest-aftermerge: false
+
+  # ------------------------------------------------------------------------------------------
+  # A dry run of the organisation's own check, beside the archived action, for #32. Not
+  # authoritative: it is not the required status check, it writes to a record of its own, and it
+  # is removed when the swap is made.
+  #
+  # Its allowlist is empty on purpose. With nobody excused, a pull request from the owner's own
+  # account walks the whole outside path -- refused, asked, agreed by comment, recorded, failed
+  # run re-run, green -- which is the one path no contribution to this organisation has ever
+  # taken, because the allowlist has excused every contributor so far.
+  cla-shadow:
+    name: Dry run of the organisation's own check (not authoritative)
+    runs-on: ubuntu-latest
+    # Wider than the job above on purpose: the action matches the sentence trimmed and
+    # case-folded, so the filter must not be stricter than the thing it filters for.
+    if: >-
+      github.event_name == 'pull_request_target'
+      || (github.event_name == 'issue_comment' && github.event.issue.pull_request != null)
+    steps:
+      - name: What the organisation's own check would say
+        uses: GLODI-Engineering/.github/actions/cla@3e521ee3e1911fca217739aeea94e0b55b172da4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          document-url: https://github.com/GLODI-Engineering/spice-lsp/blob/master/CLA.md
+          sign-sentence: I have read the Contributor License Agreement in CLA.md and I agree to it.
+          allowlist: ""
+          signatures-path: signatures/version1/cla-shadow.json
