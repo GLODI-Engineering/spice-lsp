@@ -284,6 +284,7 @@ mod tests {
     fn top_level() -> Scope {
         Scope {
             kind: crate::symbols::scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![Statement::Param(Param {
@@ -300,6 +301,7 @@ mod tests {
         let mut root = top_level();
         root.children.push(Scope {
             kind: crate::symbols::scope::ScopeKind::Subckt,
+            ports: Vec::new(),
             name: Some("child".into()),
             depth: 1,
             statements: vec![],
@@ -317,6 +319,7 @@ mod tests {
         let mut root = top_level();
         root.children.push(Scope {
             kind: crate::symbols::scope::ScopeKind::Subckt,
+            ports: Vec::new(),
             name: Some("child".into()),
             depth: 1,
             statements: vec![Statement::Param(Param {
@@ -336,6 +339,7 @@ mod tests {
     fn test_global_param_resolves_uniformly_regardless_of_query_origin() {
         let mut root = Scope {
             kind: crate::symbols::scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![Statement::GlobalParam(Param {
@@ -347,6 +351,7 @@ mod tests {
         };
         root.children.push(Scope {
             kind: crate::symbols::scope::ScopeKind::Subckt,
+            ports: Vec::new(),
             name: Some("child".into()),
             depth: 1,
             statements: vec![],
@@ -373,6 +378,7 @@ mod tests {
         ];
         let root = Scope {
             kind: crate::symbols::scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: stmts,
@@ -398,6 +404,7 @@ mod tests {
         ];
         let root = Scope {
             kind: crate::symbols::scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: stmts,
@@ -416,6 +423,7 @@ mod tests {
     fn test_sibling_subckts_do_not_see_each_others_local_params() {
         let mut root = Scope {
             kind: crate::symbols::scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![],
@@ -424,6 +432,7 @@ mod tests {
         };
         root.children.push(Scope {
             kind: crate::symbols::scope::ScopeKind::Subckt,
+            ports: Vec::new(),
             name: Some("A".into()),
             depth: 1,
             statements: vec![Statement::Param(Param {
@@ -435,6 +444,7 @@ mod tests {
         });
         root.children.push(Scope {
             kind: crate::symbols::scope::ScopeKind::Subckt,
+            ports: Vec::new(),
             name: Some("B".into()),
             depth: 1,
             statements: vec![],

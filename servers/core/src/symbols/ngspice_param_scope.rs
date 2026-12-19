@@ -215,6 +215,7 @@ mod tests {
         })];
         Scope {
             kind: crate::symbols::scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: stmts,
@@ -228,6 +229,7 @@ mod tests {
         let mut root = simple_scope();
         root.children.push(Scope {
             kind: crate::symbols::scope::ScopeKind::Subckt,
+            ports: Vec::new(),
             name: Some("inner".into()),
             depth: 1,
             statements: vec![Statement::Param(Param {
@@ -249,6 +251,7 @@ mod tests {
         let mut root = simple_scope();
         root.children.push(Scope {
             kind: crate::symbols::scope::ScopeKind::Subckt,
+            ports: Vec::new(),
             name: Some("inner".into()),
             depth: 1,
             statements: vec![Statement::Param(Param {
@@ -270,6 +273,7 @@ mod tests {
         let mut root = simple_scope();
         root.children.push(Scope {
             kind: crate::symbols::scope::ScopeKind::Subckt,
+            ports: Vec::new(),
             name: Some("inner".into()),
             depth: 1,
             statements: vec![Statement::Param(Param {
@@ -293,6 +297,7 @@ mod tests {
         for i in 0..10usize {
             let child = Scope {
                 kind: crate::symbols::scope::ScopeKind::Subckt,
+                ports: Vec::new(),
                 name: Some(format!("level_{i}")),
                 depth: i as u32 + 1,
                 statements: vec![Statement::Param(Param {
@@ -316,6 +321,7 @@ mod tests {
     fn test_self_reference_param_flagged() {
         let scope = Scope {
             kind: crate::symbols::scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![Statement::Param(Param {
@@ -344,6 +350,7 @@ mod tests {
         ];
         let scope = Scope {
             kind: crate::symbols::scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: stmts,

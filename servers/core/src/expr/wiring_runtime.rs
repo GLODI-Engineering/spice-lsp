@@ -172,6 +172,7 @@ mod tests {
     fn test_b_source_v_equals_parsed_ngspice() {
         let scope = Scope {
             kind: scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![Statement::ElementInstance(ElementInstance {
@@ -194,6 +195,7 @@ mod tests {
     fn test_b_source_i_equals_parsed_ngspice() {
         let scope = Scope {
             kind: scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![Statement::ElementInstance(ElementInstance {
@@ -216,6 +218,7 @@ mod tests {
     fn test_behavioral_r_equals_parsed_like_b_source() {
         let scope = Scope {
             kind: scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![Statement::ElementInstance(ElementInstance {
@@ -237,6 +240,7 @@ mod tests {
     fn test_plain_passive_device_untouched_by_runtime_wiring() {
         let scope = Scope {
             kind: scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![Statement::ElementInstance(ElementInstance {
@@ -259,6 +263,7 @@ mod tests {
         // Xyce-style: ET2 2 0 TABLE {V(ANODE,CATHODE)} = (0,0) (30,1)
         let scope = Scope {
             kind: scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![Statement::ElementInstance(ElementInstance {
@@ -288,6 +293,7 @@ mod tests {
     fn table_source_scope() -> Scope {
         Scope {
             kind: scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![Statement::ElementInstance(ElementInstance {

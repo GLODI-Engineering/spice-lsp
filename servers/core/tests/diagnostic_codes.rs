@@ -96,24 +96,44 @@ fn the_uniqueness_pass_raises_duplicate_global_name() {
 }
 
 #[test]
-fn the_subckt_pass_raises_two_of_its_four_codes() {
-    // The other two are unreachable -- spice-lsp#40. Both read a `.subckt` statement out of a
-    // scope's `statements`, and no scope has one: `build_scope_tree` turns `.subckt` into a child
-    // scope, as `Scope`'s own docs say, so the port list is gone by the time either check looks
-    // for it. Asserted as the bug rather than left out, so each fails the day it is fixed.
+fn the_subckt_pass_raises_all_four_of_its_codes() {
+    // Every netlist here goes through `build_scope_tree`, which is the point: two of these four
+    // used to read the `.subckt` statement out of a scope's `statements`, where no real tree has
+    // one, so they were unreachable in every pipeline while their unit tests passed against a
+    // hand-built scope that did have one (spice-lsp#40). `Scope::ports` is where the ports are
+    // now, and these two assertions are the ones that were inverted until it was fixed.
     let node_zero = tree(".subckt amp in 0\nR1 in 0 1k\n.ends\n", Dialect::Ngspice);
-    assert!(
-        subckt_resolution::resolve_subckt_calls(&node_zero, Dialect::Ngspice).is_empty(),
-        "spice-lsp#40 is fixed -- move node-zero-in-subckt-ports into the raised set",
+    raised(
+        &subckt_resolution::resolve_subckt_calls(&node_zero, Dialect::Ngspice)
+            .iter()
+            .map(Diagnosed::code)
+            .collect::<Vec<_>>(),
+        Code::NodeZeroInSubcktPorts,
+        Stage::Symbols,
     );
 
     let wrong_arity = tree(
         ".subckt amp in out\nR1 in out 1k\n.ends\nXA a b c amp\n",
         Dialect::Ngspice,
     );
+    raised(
+        &subckt_resolution::resolve_subckt_calls(&wrong_arity, Dialect::Ngspice)
+            .iter()
+            .map(Diagnosed::code)
+            .collect::<Vec<_>>(),
+        Code::SubcktNodeCountMismatch,
+        Stage::Symbols,
+    );
+
+    // It reports a disagreement, not merely a call it cannot count: a call whose node count
+    // matches its definition raises nothing.
+    let right_arity = tree(
+        ".subckt amp in out\nR1 in out 1k\n.ends\nXA a b amp\n",
+        Dialect::Ngspice,
+    );
     assert!(
-        subckt_resolution::resolve_subckt_calls(&wrong_arity, Dialect::Ngspice).is_empty(),
-        "spice-lsp#40 is fixed -- move subckt-node-count-mismatch into the raised set",
+        subckt_resolution::resolve_subckt_calls(&right_arity, Dialect::Ngspice).is_empty(),
+        "a call that agrees with its definition is not a diagnostic",
     );
 
     let undefined = tree("XA in out missing\n", Dialect::Ngspice);
@@ -226,6 +246,8 @@ fn every_declared_code_is_raised_somewhere() {
             Code::DuplicateGlobalName
             | Code::UndefinedSubcktReference
             | Code::CircularSubcktReference
+            | Code::NodeZeroInSubcktPorts
+            | Code::SubcktNodeCountMismatch
             | Code::UndefinedModelReference
             | Code::SelfReferencingParam
             | Code::GlobalParamRedefined
@@ -238,15 +260,11 @@ fn every_declared_code_is_raised_somewhere() {
                 covered.insert(code.as_str());
             }
             // Declared and not raised here, each for a stated reason rather than by omission:
-            // `node-zero-in-subckt-ports` and `subckt-node-count-mismatch` are unreachable in any
-            // real pipeline, both because the scope tree discards the port list (spice-lsp#40);
             // the two include-graph codes and `lib-unresolved` need a filesystem harness;
             // `undefined-parameter` and `param-used-before-assignment` are raised from paths
             // reached through an expression walk and the param-ordering check, neither of which
             // has a public entry point taking a netlist.
-            Code::NodeZeroInSubcktPorts
-            | Code::SubcktNodeCountMismatch
-            | Code::UndefinedParameter
+            Code::UndefinedParameter
             | Code::ParamUsedBeforeAssignment
             | Code::CircularInclude
             | Code::IncludeFileUnreadable
@@ -259,7 +277,7 @@ fn every_declared_code_is_raised_somewhere() {
     assert_eq!(covered.len() + not_yet.len(), Code::ALL.len());
     assert_eq!(
         not_yet.len(),
-        8,
+        6,
         "a code moved between covered and not-yet without the comment being updated: {not_yet:?}",
     );
 }

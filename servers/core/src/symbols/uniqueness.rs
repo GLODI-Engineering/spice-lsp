@@ -188,6 +188,7 @@ mod tests {
     fn scope_from_stmts(stmts: Vec<Statement>) -> Scope {
         Scope {
             kind: crate::symbols::scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: stmts,

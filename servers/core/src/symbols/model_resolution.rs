@@ -172,6 +172,7 @@ mod tests {
             .collect();
         Scope {
             kind: crate::symbols::scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: stmts,

@@ -22,6 +22,7 @@ use std::fs;
 use std::path::Path;
 
 use general_spice_core::ast::Statement;
+use general_spice_core::diagnostic::Code;
 use general_spice_core::dialect::Dialect;
 use general_spice_core::expr::{wiring_compiletime, wiring_runtime};
 use general_spice_core::lexer;
@@ -186,6 +187,62 @@ fn xyce_fixtures_never_panic_and_mostly_parse() {
     assert!(
         pct < 45.0,
         "Xyce unrecognized-statement rate regressed to {pct:.1}% (floor: 45%) — likely a real parsing regression, not just fixture drift"
+    );
+}
+
+/// The two subcircuit diagnostics that spice-lsp#40 brought to life say nothing about any real
+/// netlist in this corpus.
+///
+/// Both were unreachable until `Scope` kept its port list, so neither had ever been run against
+/// real input; and the arity check lost the `def_node_count > 0` guard that used to make it
+/// unconditionally skip. A check that has just started firing is exactly the one to point at 71
+/// real files before trusting it, because a false squiggle in an editor costs more than a missing
+/// one. If a fixture added later does contain a genuine mismatch, this fails and asks for a look
+/// rather than quietly accepting noise.
+#[test]
+fn the_subckt_port_diagnostics_are_quiet_on_every_real_netlist() {
+    let mut noise: Vec<String> = Vec::new();
+    for (dialect, dir) in [
+        (Dialect::Ngspice, "tests/fixtures/ngspice"),
+        (Dialect::Xyce, "tests/fixtures/xyce"),
+    ] {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join(dir);
+        for entry in fs::read_dir(&base).unwrap().filter_map(|e| e.ok()) {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("cir") {
+                continue;
+            }
+            let Ok(source) = fs::read_to_string(&path) else {
+                continue;
+            };
+            let processed = lexer::preprocess(&source, dialect);
+            let statements: Vec<Statement> = parser::parse_document(&processed, dialect)
+                .iter()
+                .flatten()
+                .cloned()
+                .collect();
+            let Ok(tree) = scope::build_scope_tree(&statements) else {
+                continue;
+            };
+            for d in subckt_resolution::resolve_subckt_calls(&tree, dialect) {
+                if matches!(
+                    d.code,
+                    Code::SubcktNodeCountMismatch | Code::NodeZeroInSubcktPorts
+                ) {
+                    noise.push(format!(
+                        "{}: {} — {}",
+                        path.file_name().unwrap().to_string_lossy(),
+                        d.code.as_str(),
+                        d.message
+                    ));
+                }
+            }
+        }
+    }
+    assert!(
+        noise.is_empty(),
+        "the subcircuit port diagnostics fired on real netlists:\n{}",
+        noise.join("\n")
     );
 }
 
