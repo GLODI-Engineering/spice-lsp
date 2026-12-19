@@ -7,6 +7,7 @@
 //! [`ParseResult`] types.
 
 use crate::ast::{BlockInstance, LineSpan, Statement};
+use crate::diagnostic::{Code, Diagnosed};
 use crate::dialect::Dialect;
 use crate::lexer::ProcessedLine;
 
@@ -18,10 +19,28 @@ pub mod xyce;
 /// A statement that failed to parse.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParseError {
+    /// What went wrong, as a stable name a consumer can switch on.
+    ///
+    /// The twenty-eight places that build a `ParseError` draw on sixteen codes, which is the
+    /// point of having them: an editor offering to fix a `.model` line does not care which of the
+    /// two dialects' parsers found it or how the sentence is worded, only that the code is
+    /// [`Code::ModelMissingNameOrType`]. Before spice-lsp#37 the message was the only thing
+    /// carried, so the one way to act on a parse failure was to match on English.
+    pub code: Code,
     /// A human-readable description of the problem.
     pub message: String,
     /// Where in the source the offending statement is.
     pub span: LineSpan,
+}
+
+impl Diagnosed for ParseError {
+    fn code(&self) -> Code {
+        self.code
+    }
+
+    fn message(&self) -> &str {
+        &self.message
+    }
 }
 
 /// The result of parsing one logical line: the recognized [`Statement`],
@@ -164,12 +183,14 @@ fn split_respecting_double_quotes(line: &str) -> Result<Vec<String>, &'static st
 /// quotes always ends a token, the same as every other field.
 pub(super) fn parse_block_instance(line: &str, span: LineSpan) -> ParseResult {
     let raw_tokens = split_respecting_double_quotes(line).map_err(|message| ParseError {
+        code: Code::UnterminatedQuote,
         message: message.to_string(),
         span: span.clone(),
     })?;
     let mut tokens = raw_tokens.into_iter();
     let Some(name) = tokens.next() else {
         return Err(ParseError {
+            code: Code::EmptyBlockStatement,
             message: "empty block statement line".into(),
             span,
         });
@@ -178,6 +199,7 @@ pub(super) fn parse_block_instance(line: &str, span: LineSpan) -> ParseResult {
     for token in tokens {
         let Some(eq_pos) = token.find('=') else {
             return Err(ParseError {
+                code: Code::BlockFieldNotKeyValue,
                 message: format!("block statement field '{token}' is not in key=value form"),
                 span,
             });

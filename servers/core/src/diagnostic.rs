@@ -18,7 +18,7 @@
 //! * it carries a severity and a stage, and the stage names the pass that raised it;
 //! * each producer publishes only the codes it raises. `gsim-core`'s `docs/contract/codes.json`
 //!   states the rule for all of them: "The vocabulary is their union, and no code is in two
-//!   files." The 20 codes below were checked against the 121 that `gsim-core` and
+//!   files." The 36 codes below were checked against the 121 that `gsim-core` and
 //!   `general-simulator` already publish; none collides, which is why `unreadable-file` (taken)
 //!   is spelled [`Code::IncludeFileUnreadable`] here.
 //!
@@ -37,16 +37,18 @@
 //! a new code is a compile error in this file rather than a diagnostic that quietly says nothing.
 //!
 //! That test is also where this list is held to being more than a list: `every_declared_code_is_
-//! raised_somewhere` splits the twenty into the codes a test actually provokes and the ones it
-//! cannot, so a declared-but-dead code is recorded rather than assumed. Writing it turned up two
-//! (spice-lsp#40): `node-zero-in-subckt-ports` and `subckt-node-count-mismatch` are unreachable,
-//! because both read a `.subckt` statement out of a scope that does not keep one.
+//! raised_somewhere` splits the thirty-six into the codes a test provokes, the ones it cannot
+//! reach without a harness, and the ones no input reaches at all, so a declared-but-dead code is
+//! recorded rather than assumed. Writing it turned up two (spice-lsp#40):
+//! `node-zero-in-subckt-ports` and `subckt-node-count-mismatch` were unreachable, because both
+//! read a `.subckt` statement out of a scope that did not keep one. Both now fire.
 //!
 //! # What this module does not do yet
 //!
-//! [`ParseError`](crate::parser::ParseError) (63 construction sites) and the expression
-//! [`Diagnostic`](crate::expr::diagnostics::Diagnostic) (25, over three lints) do not implement
-//! [`Diagnosed`] yet -- spice-lsp#37. The trait is theirs to implement when they do; nothing here
+//! The expression [`Diagnostic`](crate::expr::diagnostics::Diagnostic) (25 construction sites over
+//! three lints) does not implement [`Diagnosed`] yet -- spice-lsp#37 covered
+//! [`ParseError`](crate::parser::ParseError), whose twenty-eight sites now draw on the sixteen
+//! `parse` codes below. The trait is the expression lints' to implement when they do; nothing here
 //! assumes the set is complete.
 
 use std::fmt;
@@ -117,6 +119,41 @@ impl fmt::Display for Stage {
 /// order so a catalogue and these docs cannot disagree about what exists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Code {
+    // --- parse -----------------------------------------------------------
+    /// A device line with nothing after the token that names it.
+    EmptyElementLine,
+    /// A block/signal statement line with no name on it.
+    EmptyBlockStatement,
+    /// A field of a block statement is not `key=value`.
+    BlockFieldNotKeyValue,
+    /// A block statement line opens a `"` and never closes it.
+    UnterminatedQuote,
+    /// A statement one dialect has and the other does not, in the dialect that does not.
+    StatementNotInDialect,
+    /// A device line carries fewer nodes than its kind takes.
+    DeviceTooFewNodes,
+    /// An `X` line with no nodes and no subcircuit name after it.
+    SubcktCallIncomplete,
+    /// A `K` line with fewer than two inductor names and a coupling coefficient.
+    MutualInductorIncomplete,
+    /// A `.subckt` with no name after it.
+    SubcktMissingName,
+    /// A `.model` missing its name, its type, or both.
+    ModelMissingNameOrType,
+    /// A `.model` whose parameters are separated by commas, which Xyce rejects as
+    /// PSpice-incompatible.
+    ModelParamsCommaSeparated,
+    /// A `.model` whose parameters are not in a single pair of parentheses, as Xyce requires.
+    ModelParamsNotParenthesized,
+    /// A `.func` with no body in braces, after `=`, or (in Xyce) in quotes.
+    FuncMissingBody,
+    /// A `.OPTIONS` inside a `.subckt`, where Xyce allows it only at top level.
+    OptionsInsideSubckt,
+    /// A `.OPTIONS` with no package keyword, which Xyce requires.
+    OptionsMissingPackage,
+    /// A `.global_param` inside a `.subckt`, where Xyce allows it only at top level.
+    GlobalParamInsideSubckt,
+
     // --- symbols ---------------------------------------------------------
     /// Two `.subckt`/`.model` definitions share one name. The two kinds share a global namespace
     /// (`docs/GRAMMAR.md` §6.1), so a `.subckt` and a `.model` collide too.
@@ -166,6 +203,22 @@ pub enum Code {
 impl Code {
     /// Every code, grouped by stage and ordered as declared.
     pub const ALL: &'static [Code] = &[
+        Code::EmptyElementLine,
+        Code::EmptyBlockStatement,
+        Code::BlockFieldNotKeyValue,
+        Code::UnterminatedQuote,
+        Code::StatementNotInDialect,
+        Code::DeviceTooFewNodes,
+        Code::SubcktCallIncomplete,
+        Code::MutualInductorIncomplete,
+        Code::SubcktMissingName,
+        Code::ModelMissingNameOrType,
+        Code::ModelParamsCommaSeparated,
+        Code::ModelParamsNotParenthesized,
+        Code::FuncMissingBody,
+        Code::OptionsInsideSubckt,
+        Code::OptionsMissingPackage,
+        Code::GlobalParamInsideSubckt,
         Code::DuplicateGlobalName,
         Code::NodeZeroInSubcktPorts,
         Code::UndefinedSubcktReference,
@@ -191,6 +244,22 @@ impl Code {
     /// The published spelling: lowercase kebab-case, stable, and parsed by consumers.
     pub const fn as_str(self) -> &'static str {
         match self {
+            Code::EmptyElementLine => "empty-element-line",
+            Code::EmptyBlockStatement => "empty-block-statement",
+            Code::BlockFieldNotKeyValue => "block-field-not-key-value",
+            Code::UnterminatedQuote => "unterminated-quote",
+            Code::StatementNotInDialect => "statement-not-in-dialect",
+            Code::DeviceTooFewNodes => "device-too-few-nodes",
+            Code::SubcktCallIncomplete => "subckt-call-incomplete",
+            Code::MutualInductorIncomplete => "mutual-inductor-incomplete",
+            Code::SubcktMissingName => "subckt-missing-name",
+            Code::ModelMissingNameOrType => "model-missing-name-or-type",
+            Code::ModelParamsCommaSeparated => "model-params-comma-separated",
+            Code::ModelParamsNotParenthesized => "model-params-not-parenthesized",
+            Code::FuncMissingBody => "func-missing-body",
+            Code::OptionsInsideSubckt => "options-inside-subckt",
+            Code::OptionsMissingPackage => "options-missing-package",
+            Code::GlobalParamInsideSubckt => "global-param-inside-subckt",
             Code::DuplicateGlobalName => "duplicate-global-name",
             Code::NodeZeroInSubcktPorts => "node-zero-in-subckt-ports",
             Code::UndefinedSubcktReference => "undefined-subckt-reference",
@@ -218,6 +287,22 @@ impl Code {
     /// pass raises only its own.
     pub const fn stage(self) -> Stage {
         match self {
+            Code::EmptyElementLine
+            | Code::EmptyBlockStatement
+            | Code::BlockFieldNotKeyValue
+            | Code::UnterminatedQuote
+            | Code::StatementNotInDialect
+            | Code::DeviceTooFewNodes
+            | Code::SubcktCallIncomplete
+            | Code::MutualInductorIncomplete
+            | Code::SubcktMissingName
+            | Code::ModelMissingNameOrType
+            | Code::ModelParamsCommaSeparated
+            | Code::ModelParamsNotParenthesized
+            | Code::FuncMissingBody
+            | Code::OptionsInsideSubckt
+            | Code::OptionsMissingPackage
+            | Code::GlobalParamInsideSubckt => Stage::Parse,
             Code::DuplicateGlobalName
             | Code::NodeZeroInSubcktPorts
             | Code::UndefinedSubcktReference
@@ -243,7 +328,10 @@ impl Code {
 
     /// How much it matters.
     ///
-    /// Two are warnings rather than errors, and both for the same reason: the netlist is legal and
+    /// Every `parse` code is an error: a line the parser cannot turn into a statement is not a
+    /// style opinion, and the dialect-only statements are rejected by the real simulators too.
+    ///
+    /// Two of the rest are warnings rather than errors, and both for the same reason: the netlist is legal and
     /// the simulator will run it. A `.param` redefined in one scope has a defined outcome (the
     /// last definition wins, which the message says), and a `.subckt` call whose node count
     /// disagrees with its definition is reported by both dialects' own simulators -- but this
@@ -252,7 +340,23 @@ impl Code {
     pub const fn severity(self) -> Severity {
         match self {
             Code::ParamRedefinedInScope | Code::SubcktNodeCountMismatch => Severity::Warning,
-            Code::DuplicateGlobalName
+            Code::EmptyElementLine
+            | Code::EmptyBlockStatement
+            | Code::BlockFieldNotKeyValue
+            | Code::UnterminatedQuote
+            | Code::StatementNotInDialect
+            | Code::DeviceTooFewNodes
+            | Code::SubcktCallIncomplete
+            | Code::MutualInductorIncomplete
+            | Code::SubcktMissingName
+            | Code::ModelMissingNameOrType
+            | Code::ModelParamsCommaSeparated
+            | Code::ModelParamsNotParenthesized
+            | Code::FuncMissingBody
+            | Code::OptionsInsideSubckt
+            | Code::OptionsMissingPackage
+            | Code::GlobalParamInsideSubckt
+            | Code::DuplicateGlobalName
             | Code::NodeZeroInSubcktPorts
             | Code::UndefinedSubcktReference
             | Code::CircularSubcktReference
@@ -341,7 +445,23 @@ mod tests {
         // variant here means adding one without listing it does not compile.
         for code in Code::ALL {
             let covered = match code {
-                Code::DuplicateGlobalName
+                Code::EmptyElementLine
+                | Code::EmptyBlockStatement
+                | Code::BlockFieldNotKeyValue
+                | Code::UnterminatedQuote
+                | Code::StatementNotInDialect
+                | Code::DeviceTooFewNodes
+                | Code::SubcktCallIncomplete
+                | Code::MutualInductorIncomplete
+                | Code::SubcktMissingName
+                | Code::ModelMissingNameOrType
+                | Code::ModelParamsCommaSeparated
+                | Code::ModelParamsNotParenthesized
+                | Code::FuncMissingBody
+                | Code::OptionsInsideSubckt
+                | Code::OptionsMissingPackage
+                | Code::GlobalParamInsideSubckt
+                | Code::DuplicateGlobalName
                 | Code::NodeZeroInSubcktPorts
                 | Code::UndefinedSubcktReference
                 | Code::CircularSubcktReference
@@ -364,7 +484,7 @@ mod tests {
             };
             assert!(covered);
         }
-        assert_eq!(Code::ALL.len(), 20, "ALL and the enum have drifted apart");
+        assert_eq!(Code::ALL.len(), 36, "ALL and the enum have drifted apart");
     }
 
     #[test]
@@ -388,14 +508,15 @@ mod tests {
 
     #[test]
     fn every_stage_that_has_codes_has_them_grouped() {
-        // The include codes are contiguous at the end and the symbols codes at the start, which is
-        // what `ALL`'s documented grouping claims. A catalogue reads it in this order.
+        // The parse codes are contiguous at the start, the symbols codes next and the include
+        // codes at the end, which is what `ALL`'s documented grouping claims. A catalogue reads it
+        // in this order, and it is the order the passes run in.
         let stages: Vec<Stage> = Code::ALL.iter().map(|c| c.stage()).collect();
         let mut deduped = stages.clone();
         deduped.dedup();
         assert_eq!(
             deduped,
-            vec![Stage::Symbols, Stage::Include],
+            vec![Stage::Parse, Stage::Symbols, Stage::Include],
             "codes of one stage are not contiguous in ALL",
         );
     }

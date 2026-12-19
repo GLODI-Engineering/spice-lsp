@@ -1,6 +1,7 @@
 use super::NodeParamsResult;
 use super::{ParseError, ParseResult};
 use crate::ast::*;
+use crate::diagnostic::Code;
 use crate::dialect::{DeviceKind, Dialect};
 use crate::lexer::ProcessedLine;
 
@@ -104,6 +105,7 @@ fn parse_dot_command(line: &str, span: LineSpan, subckt_depth: u32) -> ParseResu
         })
     } else if is_ngspice_only_keyword(&upper) {
         Err(ParseError {
+            code: Code::StatementNotInDialect,
             message: format!(
                 "{} is an ngspice-only statement, not supported in Xyce",
                 first_word(&upper)
@@ -181,6 +183,7 @@ fn parse_temp(line: &str, span: LineSpan) -> ParseResult {
 fn parse_options_xyce(line: &str, span: LineSpan, subckt_depth: u32) -> ParseResult {
     if subckt_depth > 0 {
         return Err(ParseError {
+            code: Code::OptionsInsideSubckt,
             message: ".OPTIONS is top-level only in Xyce, cannot appear inside a .subckt".into(),
             span,
         });
@@ -189,6 +192,7 @@ fn parse_options_xyce(line: &str, span: LineSpan, subckt_depth: u32) -> ParseRes
     let tokens: Vec<&str> = rest.split_whitespace().collect();
     if tokens.is_empty() {
         return Err(ParseError {
+            code: Code::OptionsMissingPackage,
             message: ".OPTIONS requires a package keyword in Xyce (e.g. DEVICE)".into(),
             span,
         });
@@ -232,6 +236,7 @@ fn parse_options_xyce(line: &str, span: LineSpan, subckt_depth: u32) -> ParseRes
         })
     } else {
         Err(ParseError {
+            code: Code::OptionsMissingPackage,
             message: ".OPTIONS requires a package keyword in Xyce (e.g. DEVICE)".into(),
             span,
         })
@@ -255,6 +260,7 @@ fn parse_element(line: &str, span: LineSpan) -> ParseResult {
     let tokens: Vec<&str> = line.split_whitespace().collect();
     if tokens.is_empty() {
         return Err(ParseError {
+            code: Code::EmptyElementLine,
             message: "empty element line".into(),
             span,
         });
@@ -330,6 +336,7 @@ fn split_nodes_params_xyce(tokens: &[&str], kind: DeviceKind, span: &LineSpan) -
         DeviceKind::Cccs | DeviceKind::Ccvs | DeviceKind::CurrentSwitch => {
             if tokens.len() < 3 {
                 return Err(ParseError {
+                    code: Code::DeviceTooFewNodes,
                     message: format!(
                         "device {kind:?} requires at least 3 tokens (2 nodes + source name), got {}",
                         tokens.len()
@@ -354,6 +361,7 @@ fn split_nodes_params_xyce(tokens: &[&str], kind: DeviceKind, span: &LineSpan) -
         _ => {
             if tokens.len() < min {
                 return Err(ParseError {
+                    code: Code::DeviceTooFewNodes,
                     message: format!(
                         "device {kind:?} requires at least {min} nodes, got {} tokens",
                         tokens.len()
@@ -371,6 +379,7 @@ fn split_nodes_params_xyce(tokens: &[&str], kind: DeviceKind, span: &LineSpan) -
 fn split_bjt_nodes_params_xyce(tokens: &[&str], span: &LineSpan) -> NodeParamsResult {
     if tokens.len() < 3 {
         return Err(ParseError {
+            code: Code::DeviceTooFewNodes,
             message: format!(
                 "BJT requires at least 3 nodes (c b e), got {} tokens",
                 tokens.len()
@@ -408,6 +417,7 @@ fn split_subcircuit_nodes_params(tokens: &[&str], span: &LineSpan) -> NodeParams
 
     if tokens.is_empty() || (subckt_name_idx == 0 && param_start != Some(0)) {
         return Err(ParseError {
+            code: Code::SubcktCallIncomplete,
             message: "subcircuit call has no nodes or subcircuit name".into(),
             span: span.clone(),
         });
@@ -432,6 +442,7 @@ fn split_subcircuit_nodes_params(tokens: &[&str], span: &LineSpan) -> NodeParams
 fn split_mutual_inductor(tokens: &[&str], span: &LineSpan) -> NodeParamsResult {
     if tokens.len() < 2 {
         return Err(ParseError {
+            code: Code::MutualInductorIncomplete,
             message: "mutual inductor K requires at least 2 inductor names + coupling".into(),
             span: span.clone(),
         });
@@ -446,6 +457,7 @@ fn parse_subckt(line: &str, span: LineSpan) -> ParseResult {
     let after_keyword = line[".subckt".len()..].trim();
     if after_keyword.is_empty() {
         return Err(ParseError {
+            code: Code::SubcktMissingName,
             message: ".subckt missing name".into(),
             span,
         });
@@ -514,14 +526,19 @@ fn parse_model(line: &str, span: LineSpan) -> ParseResult {
         Some(t) => t,
         None => {
             return Err(ParseError {
+                code: Code::ModelMissingNameOrType,
                 message: ".model requires name and type".into(),
                 span,
             })
         }
     };
 
-    if let Err(msg) = validate_xyce_model_params(&raw_params) {
-        return Err(ParseError { message: msg, span });
+    if let Err((code, message)) = validate_xyce_model_params(&raw_params) {
+        return Err(ParseError {
+            code,
+            message,
+            span,
+        });
     }
 
     Ok(Statement::Model(Model {
@@ -532,7 +549,13 @@ fn parse_model(line: &str, span: LineSpan) -> ParseResult {
     }))
 }
 
-fn validate_xyce_model_params(raw: &str) -> Result<(), String> {
+/// Checks a `.model`'s parameter text against Xyce's two restrictions, naming which one failed.
+///
+/// It returns the code with the sentence because its one call site reports both, and they are not
+/// the same mistake: a comma-separated list is PSpice syntax Xyce rejects outright, and an
+/// unbalanced parenthesis is a typo. Returning only a `String` is what made them one code's worth
+/// of information (spice-lsp#37).
+fn validate_xyce_model_params(raw: &str) -> Result<(), (Code, String)> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Ok(());
@@ -545,31 +568,37 @@ fn validate_xyce_model_params(raw: &str) -> Result<(), String> {
         // `.model mrm1 memristor level=3 a1=0.17 a2=0.17 b=0.05`. Only the
         // comma-separated-list restriction still applies here.
         if trimmed.contains(',') {
-            return Err(
+            return Err((
+                Code::ModelParamsCommaSeparated,
                 "Xyce .model rejects comma-separated parameter lists (PSpice-incompatible)".into(),
-            );
+            ));
         }
         return Ok(());
     }
 
     if !trimmed.starts_with('(') || !trimmed.ends_with(')') {
-        return Err(
+        return Err((
+            Code::ModelParamsNotParenthesized,
             "Xyce .model parameters must be enclosed in a single pair of parentheses".into(),
-        );
+        ));
     }
 
     let inner = &trimmed[1..trimmed.len() - 1];
 
     if inner.contains(',') {
-        return Err(
+        return Err((
+            Code::ModelParamsCommaSeparated,
             "Xyce .model rejects comma-separated parameter lists (PSpice-incompatible)".into(),
-        );
+        ));
     }
 
     let open_count = trimmed.matches('(').count();
     let close_count = trimmed.matches(')').count();
     if open_count != 1 || close_count != 1 {
-        return Err("Xyce .model rejects PSpice-style partial/nested parenthesization".into());
+        return Err((
+            Code::ModelParamsNotParenthesized,
+            "Xyce .model rejects PSpice-style partial/nested parenthesization".into(),
+        ));
     }
 
     Ok(())
@@ -584,6 +613,7 @@ fn parse_param(line: &str, span: LineSpan) -> ParseResult {
 fn parse_global_param(line: &str, span: LineSpan, subckt_depth: u32) -> ParseResult {
     if subckt_depth > 0 {
         return Err(ParseError {
+            code: Code::GlobalParamInsideSubckt,
             message:
                 ".global_param is only allowed at top-level circuit scope, not inside a .subckt"
                     .into(),
@@ -659,6 +689,7 @@ fn parse_func(line: &str, span: LineSpan) -> ParseResult {
         (na, b.to_string())
     } else {
         return Err(ParseError {
+            code: Code::FuncMissingBody,
             message: ".func requires a body in {braces} or after =".into(),
             span,
         });
