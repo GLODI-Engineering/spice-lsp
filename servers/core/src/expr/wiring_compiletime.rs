@@ -122,6 +122,7 @@ mod tests {
     fn test_param_assignment_gets_parsed_expr_ngspice() {
         let scope = Scope {
             kind: scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![Statement::Param(Param {
@@ -140,6 +141,7 @@ mod tests {
     fn test_param_assignment_gets_parsed_expr_xyce() {
         let scope = Scope {
             kind: scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![Statement::Param(Param {
@@ -158,6 +160,7 @@ mod tests {
     fn test_func_body_gets_parsed_expr() {
         let scope = Scope {
             kind: scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![Statement::Func(Func {
@@ -177,6 +180,7 @@ mod tests {
     fn test_model_brace_expression_parsed() {
         let scope = Scope {
             kind: scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![Statement::Model(Model {
@@ -196,6 +200,7 @@ mod tests {
     fn test_model_plain_number_not_force_parsed_as_expression() {
         let scope = Scope {
             kind: scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![Statement::Model(Model {
@@ -215,6 +220,7 @@ mod tests {
     fn test_subckt_default_gets_parsed_expr() {
         let scope = Scope {
             kind: scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![Statement::Subckt(Subckt {
@@ -237,6 +243,7 @@ mod tests {
 
         let scope = Scope {
             kind: scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![Statement::Param(Param {
@@ -260,6 +267,7 @@ mod tests {
     fn test_one_bad_param_does_not_block_rest_of_document() {
         let scope = Scope {
             kind: scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: vec![

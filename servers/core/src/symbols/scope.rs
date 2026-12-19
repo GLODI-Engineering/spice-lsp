@@ -1,6 +1,7 @@
 //! Builds the [`Scope`] tree from a flat [`Statement`] list: a `.subckt`
 //! statement is consumed into a new child `Scope` (not left behind as a
-//! plain statement — see [`Scope`]'s docs), and everything else is
+//! plain statement — see [`Scope`]'s docs, and [`Scope::ports`] for the one
+//! part of that statement the child scope keeps), and everything else is
 //! attached to whichever scope is currently open. This tree is the input
 //! every diagnostic pass in [`crate::symbols`] operates on.
 
@@ -34,6 +35,16 @@ pub struct Scope {
     /// The subcircuit's name, for a [`ScopeKind::Subckt`] scope. `None`
     /// for [`ScopeKind::TopLevel`].
     pub name: Option<String>,
+    /// The subcircuit's external node list, in declaration order, for a
+    /// [`ScopeKind::Subckt`] scope; empty for [`ScopeKind::TopLevel`].
+    ///
+    /// It lives here because it has nowhere else to live: the `.subckt`
+    /// statement that declared it is consumed into this scope and is not in
+    /// any `statements` list, so a pass that needs the ports must read them
+    /// from the scope. Two checks in
+    /// [`crate::symbols::subckt_resolution`] looked for them in
+    /// `statements` instead and so could never fire (spice-lsp#40).
+    pub ports: Vec<String>,
     /// Nesting depth: `0` for the top-level scope, `1` for a subcircuit
     /// defined directly in the top level, `2` for one nested inside that,
     /// and so on.
@@ -99,6 +110,7 @@ pub fn build_scope_tree(statements: &[Statement]) -> Result<Scope, Vec<ScopeErro
             Statement::Subckt(subckt) => {
                 let child = new_subckt_scope(
                     subckt.name.clone(),
+                    subckt.nodes.clone(),
                     stack.len() as u32 + 1,
                     subckt.span.clone(),
                 );
@@ -178,6 +190,7 @@ pub fn build_scope_tree_from_tagged(
 fn new_top_level() -> Scope {
     Scope {
         kind: ScopeKind::TopLevel,
+        ports: Vec::new(),
         name: None,
         depth: 0,
         statements: Vec::new(),
@@ -186,9 +199,10 @@ fn new_top_level() -> Scope {
     }
 }
 
-fn new_subckt_scope(name: String, depth: u32, span: LineSpan) -> Scope {
+fn new_subckt_scope(name: String, ports: Vec<String>, depth: u32, span: LineSpan) -> Scope {
     Scope {
         kind: ScopeKind::Subckt,
+        ports,
         name: Some(name),
         depth,
         statements: Vec::new(),
@@ -249,6 +263,36 @@ mod tests {
             subckt_name: None,
             span: 1..3,
         })
+    }
+
+    #[test]
+    fn a_subckt_scope_keeps_its_port_list() {
+        // The tree used to drop it. Two checks in `crate::symbols::subckt_resolution` needed it
+        // and looked for it in `statements`, where the `.subckt` statement never is, so both were
+        // unreachable in every pipeline (spice-lsp#40).
+        let stmts = vec![
+            Statement::Subckt(Subckt {
+                name: "amp".into(),
+                nodes: vec!["in".into(), "out".into()],
+                params: vec![],
+                span: 1..2,
+            }),
+            make_elem("R1"),
+            make_ends(Some("amp"), 3..4),
+        ];
+        let tree = build_scope_tree(&stmts).unwrap();
+        assert!(tree.ports.is_empty(), "the top-level scope has no ports");
+
+        let amp = &tree.children[0];
+        assert_eq!(amp.ports, vec!["in".to_string(), "out".to_string()]);
+        // Keeping the ports does not put the statement back: it is still consumed, as this
+        // struct's documentation says, and `ports` is the only part of it that survives.
+        assert!(
+            !amp.statements
+                .iter()
+                .any(|s| matches!(s, Statement::Subckt(_))),
+            "the .subckt statement is still consumed into the scope"
+        );
     }
 
     #[test]

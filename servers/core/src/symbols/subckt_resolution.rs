@@ -50,16 +50,15 @@ pub fn resolve_subckt_calls(scope_tree: &Scope, dialect: Dialect) -> Vec<Resolut
 
     let all_defs = collect_subckt_definitions(scope_tree);
     for def in &all_defs {
-        for stmt in &def.statements {
-            if let Statement::Subckt(s) = stmt {
-                if s.nodes.contains(&"0".to_string()) {
-                    diagnostics.push(ResolutionDiagnostic {
-                        code: Code::NodeZeroInSubcktPorts,
-                        message: "node 0 cannot appear in .subckt node list".into(),
-                        span: s.span.clone(),
-                    });
-                }
-            }
+        // `def.ports`, not a `Statement::Subckt` in `def.statements`: the `.subckt` statement is
+        // consumed into this scope and is in no statement list, so the read this check used to do
+        // never matched and the diagnostic never fired (spice-lsp#40).
+        if def.ports.iter().any(|node| node == "0") {
+            diagnostics.push(ResolutionDiagnostic {
+                code: Code::NodeZeroInSubcktPorts,
+                message: "node 0 cannot appear in .subckt node list".into(),
+                span: def.span.clone(),
+            });
         }
     }
 
@@ -127,7 +126,11 @@ fn resolve_in_scope(
                         if def_name.to_uppercase() == subckt_name.to_uppercase() {
                             let call_node_count = ei.nodes.len();
                             let def_node_count = count_def_nodes(def);
-                            if call_node_count != def_node_count && def_node_count > 0 {
+                            // `def_node_count > 0` guarded this comparison while `count_def_nodes`
+                            // always answered 0 -- without it every call site would have been
+                            // reported as a mismatch. With the real port list the guard would hide
+                            // the arity error of a port-less definition, so it is gone.
+                            if call_node_count != def_node_count {
                                 diagnostics.push(ResolutionDiagnostic {
                                     code: Code::SubcktNodeCountMismatch,
                                     message: format!(
@@ -148,13 +151,13 @@ fn resolve_in_scope(
     }
 }
 
+/// How many external nodes a `.subckt` definition declares, for the arity check.
+///
+/// Reads [`Scope::ports`]. It used to scan `scope.statements` for the `.subckt` statement, which
+/// is never there, so it always answered `0` and the arity check was skipped every time
+/// (spice-lsp#40).
 fn count_def_nodes(scope: &Scope) -> usize {
-    for stmt in &scope.statements {
-        if let Statement::Subckt(subckt) = stmt {
-            return subckt.nodes.len();
-        }
-    }
-    0
+    scope.ports.len()
 }
 
 fn detect_cycles(edges: &[(String, String)]) -> Vec<Vec<String>> {
@@ -207,6 +210,7 @@ mod tests {
     fn scope_with_children(children: Vec<Scope>) -> Scope {
         Scope {
             kind: crate::symbols::scope::ScopeKind::TopLevel,
+            ports: Vec::new(),
             name: None,
             depth: 0,
             statements: Vec::new(),
@@ -215,21 +219,17 @@ mod tests {
         }
     }
 
+    /// A `.subckt` scope shaped as [`build_scope_tree`] shapes one: the ports on the scope, and
+    /// no `Statement::Subckt` in `statements`. It used to push that statement in, which no real
+    /// tree contains -- which is how two checks that read it passed their unit tests while being
+    /// unreachable in every real pipeline (spice-lsp#40).
     fn subckt_scope(name: &str, nodes: Vec<&str>, stmts: Vec<Statement>) -> Scope {
         Scope {
             kind: crate::symbols::scope::ScopeKind::Subckt,
+            ports: nodes.iter().map(|n| n.to_string()).collect(),
             name: Some(name.into()),
             depth: 1,
-            statements: {
-                let mut s = vec![Statement::Subckt(Subckt {
-                    name: name.into(),
-                    nodes: nodes.iter().map(|n| n.to_string()).collect(),
-                    params: vec![],
-                    span: 1..2,
-                })];
-                s.extend(stmts);
-                s
-            },
+            statements: stmts,
             children: Vec::new(),
             span: 1..2,
         }
