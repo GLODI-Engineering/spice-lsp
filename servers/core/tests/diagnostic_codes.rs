@@ -1,6 +1,6 @@
 //! Every code this crate declares is actually raised, by the pass its stage names (spice-lsp#24).
 //!
-//! `diagnostic::Code` is a list of twenty names and a mapping to a stage and a severity. A list
+//! `diagnostic::Code` is a list of thirty-six names and a mapping to a stage and a severity. A list
 //! can be written without a single one of them ever reaching a consumer, and a mapping can put a
 //! code under a pass that never raises it -- both of which would look exactly like a working
 //! vocabulary from inside the module. So every code here is produced by driving the real pass
@@ -10,8 +10,10 @@
 //! `every_declared_code_is_raised_somewhere` closes the loop: adding a variant to `Code` without
 //! a case here fails, so the published vocabulary cannot grow a name that nothing says.
 //!
-//! The parser's `ParseError` and the expression `Diagnostic` do not carry codes yet
-//! (spice-lsp#37), which is why no `Stage::Parse` or `Stage::Expression` code exists to test.
+//! The parser's `ParseError` carries a code as of spice-lsp#37: twenty-eight construction sites
+//! across the two dialects' parsers draw on sixteen codes, fourteen of which a netlist can
+//! provoke. The expression `Diagnostic` still carries none, which is why no `Stage::Expression`
+//! code exists to test.
 
 use std::collections::BTreeSet;
 
@@ -234,6 +236,137 @@ fn a_severity_is_one_of_the_two_the_stack_publishes() {
     }
 }
 
+/// Every `ParseError` a netlist can provoke, by the code it carries (spice-lsp#37).
+///
+/// One table rather than fourteen tests: the question each row asks is the same one, and a table
+/// makes the two codes that are *not* in it visible. Each source is the smallest netlist that
+/// fails that way, and the assertion is on the code, never on the sentence.
+#[test]
+fn the_parser_raises_fourteen_of_its_sixteen_codes() {
+    let cases: &[(Dialect, &str, Code)] = &[
+        // Shared between the dialects -- asserted once in each, since each has its own parser
+        // and the codes are the contract between them.
+        (Dialect::Ngspice, "R1 n1\n", Code::DeviceTooFewNodes),
+        (Dialect::Xyce, "R1 n1\n", Code::DeviceTooFewNodes),
+        (Dialect::Ngspice, "X1\n", Code::SubcktCallIncomplete),
+        (Dialect::Xyce, "X1\n", Code::SubcktCallIncomplete),
+        (Dialect::Ngspice, "K1 L1\n", Code::MutualInductorIncomplete),
+        (Dialect::Xyce, "K1 L1\n", Code::MutualInductorIncomplete),
+        (Dialect::Ngspice, ".subckt\n", Code::SubcktMissingName),
+        (Dialect::Xyce, ".subckt\n", Code::SubcktMissingName),
+        (
+            Dialect::Ngspice,
+            ".model m1\n",
+            Code::ModelMissingNameOrType,
+        ),
+        (Dialect::Xyce, ".model m1\n", Code::ModelMissingNameOrType),
+        (Dialect::Ngspice, ".func f(x)\n", Code::FuncMissingBody),
+        (Dialect::Xyce, ".func f(x)\n", Code::FuncMissingBody),
+        // A statement one dialect has and the other does not, each way round.
+        (
+            Dialect::Ngspice,
+            ".step param r 1 10 1\n",
+            Code::StatementNotInDialect,
+        ),
+        (
+            Dialect::Xyce,
+            ".noise v(out) v1\n",
+            Code::StatementNotInDialect,
+        ),
+        // Block/signal statements, which both dialects hand to the shared parser.
+        (
+            Dialect::Ngspice,
+            "b1 kind=gain bare\n",
+            Code::BlockFieldNotKeyValue,
+        ),
+        (
+            Dialect::Ngspice,
+            "b1 kind=cscript lib=\"a b\n",
+            Code::UnterminatedQuote,
+        ),
+        // Xyce's own restrictions.
+        (Dialect::Xyce, ".options\n", Code::OptionsMissingPackage),
+        (
+            Dialect::Xyce,
+            ".subckt s a b\n.options device\n.ends\n",
+            Code::OptionsInsideSubckt,
+        ),
+        (
+            Dialect::Xyce,
+            ".subckt s a b\n.global_param vdd=5\n.ends\n",
+            Code::GlobalParamInsideSubckt,
+        ),
+        (
+            Dialect::Xyce,
+            ".model m1 nmos (a=1, b=2)\n",
+            Code::ModelParamsCommaSeparated,
+        ),
+        (
+            Dialect::Xyce,
+            ".model m1 nmos (a=1 b=2\n",
+            Code::ModelParamsNotParenthesized,
+        ),
+    ];
+
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    for (dialect, source, expected) in cases {
+        let processed = preprocess(source, *dialect);
+        let codes: Vec<Code> = parser::parse(&processed, *dialect)
+            .into_iter()
+            .filter_map(|result| result.err())
+            .map(|error| error.code())
+            .collect();
+        raised(&codes, *expected, Stage::Parse);
+        for error in parser::parse(&processed, *dialect)
+            .into_iter()
+            .filter_map(Result::err)
+        {
+            assert_eq!(
+                error.severity(),
+                Severity::Error,
+                "a line that does not parse is not a style opinion: {}",
+                error.code(),
+            );
+        }
+        seen.insert(expected.as_str());
+    }
+
+    assert_eq!(
+        seen.len(),
+        14,
+        "the table should provoke fourteen distinct codes, not {seen:?}",
+    );
+}
+
+/// The two parse codes nothing can provoke, and the reason, checked rather than asserted in prose.
+///
+/// `parse_element` and `parse_block_instance` each open with a guard against a line with no
+/// tokens on it, and each is reached only through a dispatcher that answers an empty line with a
+/// `Statement::Comment` first. So the guards are defensive, their codes are declared to keep
+/// `ParseError` total, and no netlist reaches either. This test holds that claim to the parser:
+/// if a line is ever found that does reach one, it fails and the code moves into the table above.
+#[test]
+fn the_two_defensive_parse_codes_stay_unreachable() {
+    let empty_shapes = ["", " ", "\t", "\n", "   \n", "\n\n"];
+    for dialect in [Dialect::Ngspice, Dialect::Xyce] {
+        for source in empty_shapes {
+            let processed = preprocess(source, dialect);
+            for error in parser::parse(&processed, dialect)
+                .into_iter()
+                .filter_map(Result::err)
+            {
+                assert!(
+                    error.code() != Code::EmptyElementLine
+                        && error.code() != Code::EmptyBlockStatement,
+                    "{:?} raised {} -- the guard is reachable after all, so it belongs in the table",
+                    source,
+                    error.code(),
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn every_declared_code_is_raised_somewhere() {
     // The codes the tests above assert on, by hand. Matching exhaustively means a new variant
@@ -241,9 +374,28 @@ fn every_declared_code_is_raised_somewhere() {
     // pass until it is either raised by a test here or admitted as not yet raised.
     let mut covered: BTreeSet<&str> = BTreeSet::new();
     let mut not_yet: BTreeSet<&str> = BTreeSet::new();
+    // A third bucket, and a different claim from `not_yet`: these are not waiting for a harness,
+    // they cannot be provoked at all, and `the_two_defensive_parse_codes_stay_unreachable` says
+    // why and checks it. Keeping them apart is the point -- "nobody has written the test" and
+    // "no input reaches this" are different states, and only the first is a to-do.
+    let mut unreachable: BTreeSet<&str> = BTreeSet::new();
     for code in Code::ALL {
         match code {
-            Code::DuplicateGlobalName
+            Code::DeviceTooFewNodes
+            | Code::SubcktCallIncomplete
+            | Code::MutualInductorIncomplete
+            | Code::SubcktMissingName
+            | Code::ModelMissingNameOrType
+            | Code::ModelParamsCommaSeparated
+            | Code::ModelParamsNotParenthesized
+            | Code::FuncMissingBody
+            | Code::StatementNotInDialect
+            | Code::BlockFieldNotKeyValue
+            | Code::UnterminatedQuote
+            | Code::OptionsMissingPackage
+            | Code::OptionsInsideSubckt
+            | Code::GlobalParamInsideSubckt
+            | Code::DuplicateGlobalName
             | Code::UndefinedSubcktReference
             | Code::CircularSubcktReference
             | Code::NodeZeroInSubcktPorts
@@ -272,12 +424,25 @@ fn every_declared_code_is_raised_somewhere() {
             | Code::LibUnresolved => {
                 not_yet.insert(code.as_str());
             }
+            // Defensive guards against a line with no tokens, in two functions that a dispatcher
+            // only ever calls with a non-empty one.
+            Code::EmptyElementLine | Code::EmptyBlockStatement => {
+                unreachable.insert(code.as_str());
+            }
         }
     }
-    assert_eq!(covered.len() + not_yet.len(), Code::ALL.len());
+    assert_eq!(
+        covered.len() + not_yet.len() + unreachable.len(),
+        Code::ALL.len()
+    );
     assert_eq!(
         not_yet.len(),
         6,
         "a code moved between covered and not-yet without the comment being updated: {not_yet:?}",
+    );
+    assert_eq!(
+        unreachable.len(),
+        2,
+        "a code was called unreachable without the test that says so: {unreachable:?}",
     );
 }

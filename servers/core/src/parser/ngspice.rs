@@ -1,6 +1,7 @@
 use super::NodeParamsResult;
 use super::{ParseError, ParseResult};
 use crate::ast::*;
+use crate::diagnostic::Code;
 use crate::dialect::{DeviceKind, Dialect};
 use crate::lexer::ProcessedLine;
 
@@ -123,6 +124,7 @@ fn parse_dot_command(line: &str, span: LineSpan) -> ParseResult {
         })
     } else if is_xyce_only_keyword(&upper) {
         Err(ParseError {
+            code: Code::StatementNotInDialect,
             message: format!(
                 "{} is an Xyce-only statement, not supported in ngspice",
                 first_word(&upper)
@@ -259,6 +261,7 @@ fn parse_element(line: &str, span: LineSpan) -> ParseResult {
     let tokens: Vec<&str> = line.split_whitespace().collect();
     if tokens.is_empty() {
         return Err(ParseError {
+            code: Code::EmptyElementLine,
             message: "empty element line".into(),
             span,
         });
@@ -310,6 +313,7 @@ fn split_nodes_params(tokens: &[&str], kind: DeviceKind, span: &LineSpan) -> Nod
         DeviceKind::Cccs | DeviceKind::Ccvs | DeviceKind::CurrentSwitch => {
             if tokens.len() < 3 {
                 return Err(ParseError {
+                    code: Code::DeviceTooFewNodes,
                     message: format!(
                         "controlling-source device {kind:?} requires at least 3 tokens (2 nodes + source name), got {}",
                         tokens.len()
@@ -333,6 +337,7 @@ fn split_nodes_params(tokens: &[&str], kind: DeviceKind, span: &LineSpan) -> Nod
         _ => {
             if tokens.len() < min {
                 return Err(ParseError {
+                    code: Code::DeviceTooFewNodes,
                     message: format!(
                         "device {kind:?} requires at least {min} nodes, got {} tokens",
                         tokens.len()
@@ -370,6 +375,7 @@ fn split_subcircuit_nodes_params(tokens: &[&str], span: &LineSpan) -> NodeParams
 
     if tokens.is_empty() || (subckt_name_idx == 0 && param_start != Some(0)) {
         return Err(ParseError {
+            code: Code::SubcktCallIncomplete,
             message: "subcircuit call has no nodes or subcircuit name".into(),
             span: span.clone(),
         });
@@ -394,6 +400,7 @@ fn split_subcircuit_nodes_params(tokens: &[&str], span: &LineSpan) -> NodeParams
 fn split_mutual_inductor(tokens: &[&str], span: &LineSpan) -> NodeParamsResult {
     if tokens.len() < 2 {
         return Err(ParseError {
+            code: Code::MutualInductorIncomplete,
             message: format!(
                 "mutual inductor K requires at least 2 inductor names + coupling, got {} tokens",
                 tokens.len()
@@ -411,6 +418,7 @@ fn parse_subckt(line: &str, span: LineSpan) -> ParseResult {
     let after_keyword = line[".subckt".len()..].trim();
     if after_keyword.is_empty() {
         return Err(ParseError {
+            code: Code::SubcktMissingName,
             message: ".subckt missing name".into(),
             span,
         });
@@ -490,6 +498,7 @@ fn parse_model(line: &str, span: LineSpan) -> ParseResult {
             span,
         })),
         None => Err(ParseError {
+            code: Code::ModelMissingNameOrType,
             message: ".model requires name and type".into(),
             span,
         }),
@@ -575,12 +584,14 @@ fn parse_func(line: &str, span: LineSpan) -> ParseResult {
             (na, b.to_string())
         } else {
             return Err(ParseError {
+                code: Code::FuncMissingBody,
                 message: ".func requires a body in {braces}, after =, or in 'quotes'".into(),
                 span,
             });
         }
     } else {
         return Err(ParseError {
+            code: Code::FuncMissingBody,
             message: ".func requires a body in {braces}, after =, or in 'quotes'".into(),
             span,
         });
