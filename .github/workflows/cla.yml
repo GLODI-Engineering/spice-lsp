@@ -100,6 +100,11 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           document-url: https://github.com/GLODI-Engineering/spice-lsp/blob/master/CLA.md
-          sign-sentence: I have read the Contributor License Agreement in CLA.md and I agree to it.
+          # Deliberately NOT the real sentence. Walking the signing path means posting this
+          # comment from the owner's own account, and the real sentence is a statement of
+          # agreement to a legal document; a test must not put one of those in anyone's mouth.
+          # The machinery under test -- trimmed, case-folded matching, the record, the re-run --
+          # does not care which sentence it is.
+          sign-sentence: This comment is a test of the contributor licence check and agrees to nothing.
           allowlist: ""
           signatures-path: signatures/version1/cla-shadow.json
