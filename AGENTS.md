@@ -102,6 +102,23 @@ There is no JavaScript or TypeScript in this repository, and no toolchain for it
 zero `.ts` files. An editor client, if one is ever written here, brings its own toolchain and its
 own gates in the same change.
 
+### The published diagnostic catalogue
+
+`docs/contract/codes.json` lists every code this crate raises, with its severity, its stage and
+the summary from the variant's own doc comment. It is **generated** -- by
+`servers/core/tests/codes_json_is_generated_38.rs`, from the `Code` enum in
+`servers/core/src/diagnostic.rs` -- and `./scripts/gates.sh` fails when the file and the enum
+disagree. After adding, removing or respelling a code, or editing a variant's doc comment:
+
+```bash
+SPICE_LSP_REGENERATE_CODES=1 cargo test -p general-spice-core --test codes_json_is_generated_38
+```
+
+Then commit the regenerated file with the change. Do not edit it by hand (`write-a-gate` rule 1),
+and do not restate a code or a message in a document: point at the catalogue, which cannot go
+stale. Its `schema_version` follows `gsim-core`'s rule -- a code added leaves it unchanged, a code
+removed or respelled bumps it.
+
 Never use `--no-verify`. Fix the root cause of a failing hook or gate.
 
 ## Commit convention
